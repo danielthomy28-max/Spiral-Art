@@ -337,8 +337,8 @@ local function buildStations(root: Folder)
 	station(stations, "VaultDeposit", Vector3.new(68, 0, -10), PAD, "Deposit", "", "Deposit all to Vault")
 	station(stations, "VaultWithdraw", Vector3.new(78, 0, -10), PAD, "Withdraw", "", "Withdraw all from Vault")
 
-	-- FUSE, west of the pit. The concept art labels this station, but its purpose is not designed yet,
-	-- so it holds the Gunmen shop until the design is set.
+	-- FUSE, west of the pit: merge three matching drills or Gunmen into one of the next rarity.
+	-- The Gunmen hire and base slot pads sit here too, since they are the other base services.
 	hall(stations, "FUSE", Vector3.new(-66, 0, -22), Vector3.new(20, 6, 12), ROOF)
 	station(
 		stations,
@@ -359,21 +359,33 @@ local function buildStations(root: Folder)
 		"Hire " .. nameOf(Gunmen.get("gunman_brawler"), "Brawler")
 	)
 	station(stations, "BaseSlot", Vector3.new(-78, 0, -10), PAD, "BuySlot", "", "Buy base slot")
+	station(stations, "FuseDrills", Vector3.new(-58, 0, -34), PAD, "Fuse", "drill", "Fuse 3 drills")
+	station(stations, "FuseGunmen", Vector3.new(-68, 0, -34), PAD, "Fuse", "gunman", "Fuse 3 Gunmen")
 
-	-- LIFT, south of the pit: placeholder until the lift between the mine and the Hideouts is built.
-	hall(stations, "LIFT", Vector3.new(22, 0, 70), Vector3.new(20, 6, 12), ROOF)
-	station(stations, "LiftInfo", Vector3.new(22, 0, 58), PAD, "Info", "LIFT: coming soon", "Lift: coming soon")
+	-- Showcase, south of the pit: a row of pedestals for future and newly released items.
+	-- Items are added here when they ship; the pedestals only show a notice for now.
+	for index, x in { 14, 22, 30 } do
+		station(
+			stations,
+			"Showcase" .. index,
+			Vector3.new(x, 0, 66),
+			PAD,
+			"Info",
+			"Showcase: new items appear here",
+			"Showcase"
+		)
+	end
 
-	-- SPIRAL OUTPOST, south-west: placeholder until its role is designed.
-	hall(stations, "SPIRAL OUTPOST", Vector3.new(-50, 0, 60), Vector3.new(16, 6, 12), ROOF)
+	-- SPIRAL SHOP, south-west: Robux items. Products are not set up yet, so this only shows a notice.
+	hall(stations, "SPIRAL SHOP", Vector3.new(-50, 0, 60), Vector3.new(16, 6, 12), ROOF)
 	station(
 		stations,
-		"OutpostInfo",
+		"ShopInfo",
 		Vector3.new(-50, 0, 52),
 		PAD,
 		"Info",
-		"Spiral Outpost: coming soon",
-		"Spiral Outpost: coming soon"
+		"Spiral Shop: Robux items coming soon",
+		"Spiral Shop"
 	)
 end
 

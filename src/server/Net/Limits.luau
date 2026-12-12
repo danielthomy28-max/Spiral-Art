@@ -17,6 +17,7 @@ local Limits = {
 	RequestBuySlot = { capacity = 5, refillPerSecond = 1 },
 	RequestState = { capacity = 5, refillPerSecond = 1 }, -- the client retries this once a second until it gets state
 	RequestEquip = { capacity = 5, refillPerSecond = 1 },
+	RequestFuse = { capacity = 3, refillPerSecond = 0.5 },
 }
 
 return Limits

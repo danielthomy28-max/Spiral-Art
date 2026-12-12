@@ -13,6 +13,7 @@ local Mining = require(Server.Mining.Mining)
 local Economy = require(Server.Economy.Economy)
 local Base = require(Server.Base.Base)
 local View = require(script.Parent.View)
+local Fusion = require(Server.Economy.Fusion)
 
 local Actions = {}
 
@@ -135,6 +136,33 @@ function Actions.equipBest(data: Types.PlayerData): (boolean, string)
 		return false, EQUIP_REASONS[reason or ""] or "Can't equip"
 	end
 	return true, "Equipped " .. View.of(data).drillName
+end
+
+-- Fuses the first three matching drills it finds (same id and rarity, not Mythic).
+-- `newUid` is the uid for the result and `rng` supplies the stat rolls.
+function Actions.fuseDrills(data: Types.PlayerData, newUid: string, rng: () -> number): (boolean, string)
+	local uids = Fusion.findTriple(data.drills)
+	if uids == nil then
+		return false, "Fuse needs 3 matching drills (Mythic can't be fused)"
+	end
+	local ok, reason = Fusion.fuseDrills(data, uids, newUid, rng)
+	if not ok then
+		return false, "Fuse failed (" .. tostring(reason) .. ")"
+	end
+	return true, "Fused 3 drills into one a rarity higher"
+end
+
+-- Fuses the first three matching Gunmen it finds. Their income rises with the new rarity.
+function Actions.fuseGunmen(data: Types.PlayerData, newUid: string): (boolean, string)
+	local uids = Fusion.findTriple(data.gunmen)
+	if uids == nil then
+		return false, "Fuse needs 3 matching Gunmen (Mythic can't be fused)"
+	end
+	local ok, reason = Fusion.fuseGunmen(data, uids, newUid)
+	if not ok then
+		return false, "Fuse failed (" .. tostring(reason) .. ")"
+	end
+	return true, "Fused 3 Gunmen into one a rarity higher"
 end
 
 return Actions

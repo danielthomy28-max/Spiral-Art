@@ -60,6 +60,8 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt,
 		else
 			remote("RequestWithdraw"):FireServer({ amount = vault })
 		end
+	elseif action == "Fuse" then
+		remote("RequestFuse"):FireServer({ kind = target })
 	elseif action == "Info" then
 		Hud.notify(tostring(target))
 	elseif action == "Attack" then

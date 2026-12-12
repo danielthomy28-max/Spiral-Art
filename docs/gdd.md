@@ -96,6 +96,8 @@ Shop drills are always Common or Uncommon. The Rare-and-up gear comes from bosse
 
 **Descent Drill line:** Each boss drops a guaranteed Descent Drill. Using it on the boss gate unlocks the next layer's Depth Cap. This is the only way to change the Depth Cap. Descent Drills also carry stats, so they still matter for digging.
 
+**Fusion (at the FUSE station):** Merge three items of the same kind, id, and rarity into one item of the next rarity. Mythic cannot be fused. A fused drill gets new stats rolled at the higher rarity's budget, so it is stronger. A fused Gunman keeps its id and gets the higher rarity, so its income rises. If one of the three was equipped or placed, the result takes its place. The server picks the three items; the player only chooses the kind (drill or Gunman).
+
 ## 7. Bosses and drop tables
 
 Each layer ends in a boss. Bosses are placed at a gate at the bottom of the layer. The player needs a drill with enough Damage to win, though the Descent Drill ensures progress once the boss is beaten.

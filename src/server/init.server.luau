@@ -142,6 +142,19 @@ local handlers: { [string]: (Player, any) -> () } = {
 		session.pending = {}
 		sync(player)
 	end,
+	RequestFuse = function(player: Player, payload: any)
+		if payload.kind == "drill" then
+			act(player, function(data)
+				return Actions.fuseDrills(data, newUid(), function()
+					return math.random()
+				end)
+			end)
+		else
+			act(player, function(data)
+				return Actions.fuseGunmen(data, newUid())
+			end)
+		end
+	end,
 	RequestEquip = function(player: Player)
 		act(player, Actions.equipBest)
 	end,

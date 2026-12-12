@@ -137,6 +137,18 @@ Validators.RequestEquip = function(payload: any): (boolean, string?)
 	return true, nil
 end
 
+-- Fusion names the kind of item to fuse. The server picks which three items.
+Validators.RequestFuse = function(payload: any): (boolean, string?)
+	local ok, reason = requireTable(payload)
+	if not ok then
+		return false, reason
+	end
+	if payload.kind ~= "drill" and payload.kind ~= "gunman" then
+		return false, "kind must be drill or gunman"
+	end
+	return true, nil
+end
+
 -- Asking for the current state takes no payload.
 Validators.RequestState = function(payload: any): (boolean, string?)
 	if payload ~= nil then
