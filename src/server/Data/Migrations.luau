@@ -2,14 +2,22 @@
 -- Upgrades saved player data to the current schema version, one step at a time.
 -- To add version N+1: add a function under steps[N] that takes the version N
 -- table and returns the version N+1 table, then bump CURRENT_VERSION.
-local PlayerDefaults = require(game:GetService("ReplicatedStorage").Shared.Config.PlayerDefaults)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local PlayerDefaults = require(ReplicatedStorage.Shared.Config.PlayerDefaults)
+local BaseConfig = require(ReplicatedStorage.Shared.Config.BaseConfig)
 
 local Migrations = {}
 
 local CURRENT_VERSION = PlayerDefaults.SCHEMA_VERSION
 
--- steps[v] upgrades a version-v save to version v+1. Empty until v2 exists.
-local steps: { [number]: (any) -> any } = {}
+-- steps[v] upgrades a version-v save to version v+1.
+local steps: { [number]: (any) -> any } = {
+	-- v1 -> v2: add the base slot count. Existing players start with the default count.
+	[1] = function(data: any): any
+		data.slotCount = BaseConfig.START_SLOTS
+		return data
+	end,
+}
 
 Migrations.CURRENT_VERSION = CURRENT_VERSION
 

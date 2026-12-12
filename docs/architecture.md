@@ -205,6 +205,7 @@ export type PlayerData = {
     equippedDrillId: string,
     gunmen: { GunmanInstance }, -- owned Gunmen
     slots: { string? },         -- slot index to gunman id, nil if empty
+    slotCount: number,          -- owned slots, 4 to 12 (schema v2; v1 saves migrate to 4)
     vaultCash: number,
     layerUnlocked: number,      -- deepest layer reached
     bossesDefeated: { [string]: number },

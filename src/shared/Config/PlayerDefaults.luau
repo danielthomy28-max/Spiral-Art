@@ -1,10 +1,11 @@
 --!strict
--- Default save data for a brand-new player (schema version 1).
+-- Default save data for a brand-new player (current schema version).
 local Types = require(script.Parent.Parent.Types.PlayerData)
+local BaseConfig = require(script.Parent.BaseConfig)
 
 local PlayerDefaults = {}
 
-PlayerDefaults.SCHEMA_VERSION = 1
+PlayerDefaults.SCHEMA_VERSION = 2
 
 -- Returns a fresh table every call, so callers can never share state.
 function PlayerDefaults.new(nowUnix: number): Types.PlayerData
@@ -19,6 +20,7 @@ function PlayerDefaults.new(nowUnix: number): Types.PlayerData
 		equippedDrillId = "starter",
 		gunmen = {},
 		slots = {},
+		slotCount = BaseConfig.START_SLOTS,
 		vaultCash = 0,
 		layerUnlocked = 1,
 		bossesDefeated = {},

@@ -13,6 +13,16 @@ return function(t)
 		expect.equal(out.cash, 0)
 	end)
 
+	-- A version 1 save gets the base slot count when it is migrated.
+	t.test("version 1 save gains the default slot count", function()
+		local save = PlayerDefaults.new(0)
+		save.schemaVersion = 1
+		save.slotCount = nil
+		local out = Migrations.migrate(save)
+		expect.equal(out.schemaVersion, 2)
+		expect.equal(out.slotCount, 4)
+	end)
+
 	-- A save from a newer server must not be loaded: fields would be dropped.
 	t.test("save from a newer schema version is rejected", function()
 		local save = PlayerDefaults.new(0)

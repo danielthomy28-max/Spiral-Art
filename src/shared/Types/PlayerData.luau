@@ -1,5 +1,5 @@
 --!strict
--- Player save data, schema version 1. See docs/architecture.md section 8.
+-- Player save data, schema version 2. See docs/architecture.md section 8.
 
 export type DrillInstance = {
 	uid: string, -- unique per drill, so two drills of one type can differ
@@ -23,6 +23,7 @@ export type PlayerData = {
 	equippedDrillId: string, -- uid of the equipped drill
 	gunmen: { GunmanInstance },
 	slots: { [number]: string }, -- slot index -> gunman uid (empty slots absent)
+	slotCount: number, -- slots the player owns, from BaseConfig.START_SLOTS up to MAX_SLOTS
 	vaultCash: number,
 	layerUnlocked: number, -- deepest layer reached
 	bossesDefeated: { [string]: number },
