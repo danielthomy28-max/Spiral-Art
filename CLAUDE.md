@@ -12,9 +12,10 @@
 - No secrets (API keys, tokens) in code or in this repo.
 
 ## Folder map
-- src/server -> ServerScriptService
-- src/client -> StarterPlayerScripts
-- src/shared -> ReplicatedStorage
+- src/server -> ServerScriptService/Server
+- src/client -> StarterPlayer/StarterPlayerScripts/Client
+- src/shared -> ReplicatedStorage/Shared
+- Design: `docs/gdd.md`. Architecture: `docs/architecture.md`.
 
 ## Commands
 - Format: `stylua src`
