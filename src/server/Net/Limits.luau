@@ -1,0 +1,18 @@
+--!strict
+-- Per-player request limits. Tune these with playtest data.
+-- Each remote gets a burst capacity and a steady refill rate per second.
+-- Keys must match Names.requests; the Router denies any request with no limit.
+
+local Limits = {
+	RequestDig = { capacity = 20, refillPerSecond = 10 },
+	RequestSell = { capacity = 5, refillPerSecond = 1 },
+	RequestBuy = { capacity = 10, refillPerSecond = 2 },
+	RequestDeposit = { capacity = 5, refillPerSecond = 1 },
+	RequestWithdraw = { capacity = 5, refillPerSecond = 1 },
+	RequestPlaceGunman = { capacity = 5, refillPerSecond = 1 },
+	RequestAttackBoss = { capacity = 10, refillPerSecond = 4 },
+	RequestStealStart = { capacity = 3, refillPerSecond = 0.2 },
+	RequestStealCancel = { capacity = 3, refillPerSecond = 0.2 },
+}
+
+return Limits
