@@ -35,6 +35,10 @@ local PAD = Color3.fromRGB(150, 160, 185)
 -- Boss labels, updated by the server as bosses take damage.
 local bossLabels: { [string]: { label: TextLabel, name: string } } = {}
 
+-- Per-plot parts the server updates: the twelve slot pads and the roof label, by plot index.
+local plotPads: { [number]: { Part } } = {}
+local plotLabels: { [number]: TextLabel } = {}
+
 local function block(parent: Instance, name: string, size: Vector3, center: Vector3, color: Color3): Part
 	local part = Instance.new("Part")
 	part.Name = name
@@ -271,6 +275,24 @@ local PLOT_CENTERS = {
 	{ -95, -40 },
 }
 local PLOT_HALF = 14
+World.PLOT_COUNT = #PLOT_CENTERS
+
+-- Where the twelve Base Slot pads sit: two rows outside the house, and one on each side.
+local SLOT_OFFSETS = {
+	{ -10, -10 },
+	{ -5, -10 },
+	{ 0, -10 },
+	{ 5, -10 },
+	{ 10, -10 },
+	{ -10, 10 },
+	{ -5, 10 },
+	{ 0, 10 },
+	{ 5, 10 },
+	{ 10, 10 },
+	{ -12, 0 },
+	{ 12, 0 },
+}
+local SLOT_OFF = Color3.fromRGB(70, 72, 85)
 
 local function buildPlots(root: Folder)
 	local plots = Instance.new("Folder")
@@ -292,14 +314,26 @@ local function buildPlots(root: Folder)
 
 		block(plot, "House", Vector3.new(10, 5, 10), Vector3.new(cx, 3, cz), WALL)
 		local roof = block(plot, "Roof", Vector3.new(13, 2, 13), Vector3.new(cx, 6.5, cz), ROOF)
-		addLabel(roof, "BASE " .. string.format("%02d", index), 3)
+		plotLabels[index] = addLabel(roof, "BASE " .. string.format("%02d", index) .. " - Free", 3)
 
-		for _, sx in { -8, 8 } do
-			for _, sz in { -8, 8 } do
-				local slot = block(plot, "Slot", Vector3.new(2.6, 0.3, 2.6), Vector3.new(cx + sx, 0.8, cz + sz), GLOW)
-				slot.Material = Enum.Material.Neon
-			end
+		local pads: { Part } = {}
+		for _, offset in SLOT_OFFSETS do
+			local pad = block(
+				plot,
+				"Slot",
+				Vector3.new(2.6, 0.3, 2.6),
+				Vector3.new(cx + offset[1], 0.8, cz + offset[2]),
+				SLOT_OFF
+			)
+			table.insert(pads, pad)
 		end
+		plotPads[index] = pads
+
+		-- The buy prompt sits just outside the fence, facing the pit. The client enables it only at the owner's plot.
+		local len = math.sqrt(cx * cx + cz * cz)
+		local front = Vector3.new(cx - (cx / len) * (PLOT_HALF + 4), 0, cz - (cz / len) * (PLOT_HALF + 4))
+		station(plot, "BuySlot", front, PAD, "BuySlot", "", "Buy base slot")
+		plot:SetAttribute("Plot", index)
 	end
 end
 
@@ -358,7 +392,6 @@ local function buildStations(root: Folder)
 		"gunman_brawler",
 		"Hire " .. nameOf(Gunmen.get("gunman_brawler"), "Brawler")
 	)
-	station(stations, "BaseSlot", Vector3.new(-78, 0, -10), PAD, "BuySlot", "", "Buy base slot")
 	station(stations, "FuseDrills", Vector3.new(-58, 0, -34), PAD, "Fuse", "drill", "Fuse 3 drills")
 	station(stations, "FuseGunmen", Vector3.new(-68, 0, -34), PAD, "Fuse", "gunman", "Fuse 3 Gunmen")
 
@@ -387,6 +420,40 @@ local function buildStations(root: Folder)
 		"Spiral Shop: Robux items coming soon",
 		"Spiral Shop"
 	)
+end
+
+-- Marks a plot as held by a player. The name is not shown, so no player-written text reaches the world.
+function World.claimPlot(index: number)
+	local label = plotLabels[index]
+	if label then
+		label.Text = "BASE " .. string.format("%02d", index) .. " - Taken"
+	end
+end
+
+-- Marks a plot as free again.
+function World.releasePlot(index: number)
+	local label = plotLabels[index]
+	if label then
+		label.Text = "BASE " .. string.format("%02d", index) .. " - Free"
+	end
+end
+
+-- Shows a plot's slots: owned pads glow, placed Gunmen's pads are orange, unowned pads stay dark.
+-- `placed` is the set of slot numbers holding a Gunman.
+function World.showPlot(index: number, owned: number, placed: { [number]: boolean })
+	local pads = plotPads[index]
+	if pads == nil then
+		return
+	end
+	for slot, pad in pads do
+		if slot > owned then
+			pad.Color = SLOT_OFF
+			pad.Material = Enum.Material.Plastic
+		else
+			pad.Color = if placed[slot] then TRIM else GLOW
+			pad.Material = Enum.Material.Neon
+		end
+	end
 end
 
 -- Builds the whole map under Workspace.World, replacing any earlier build.

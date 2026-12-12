@@ -17,6 +17,10 @@ local steps: { [number]: (any) -> any } = {
 		data.slotCount = BaseConfig.START_SLOTS
 		return data
 	end,
+	-- v2 -> v3: add the Hideout plot preference. Older players have none yet and get a plot on join.
+	[2] = function(data: any): any
+		return data
+	end,
 }
 
 Migrations.CURRENT_VERSION = CURRENT_VERSION

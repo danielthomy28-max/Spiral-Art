@@ -17,10 +17,32 @@ end
 local latest: Hud.View? = nil
 local hasState = false
 
+-- Enables the Buy base slot prompt only at the player's own plot. This only hides the prompt
+-- elsewhere; the server still allows a purchase from anywhere, since it only changes the buyer's own save.
+local function applyPlotPrompts(mine: number?)
+	local world = workspace:WaitForChild("World", 10)
+	if world == nil then
+		return
+	end
+	local hideouts = world:FindFirstChild("Hideouts")
+	if hideouts == nil then
+		return
+	end
+	for _, plot in hideouts:GetChildren() do
+		local index = plot:GetAttribute("Plot")
+		for _, prompt in plot:GetDescendants() do
+			if prompt:IsA("ProximityPrompt") and prompt:GetAttribute("Action") == "BuySlot" then
+				prompt.Enabled = mine ~= nil and index == mine
+			end
+		end
+	end
+end
+
 remote("StateSync").OnClientEvent:Connect(function(view: Hud.View)
 	hasState = true
 	latest = view
 	Hud.update(view)
+	applyPlotPrompts(view.hideout)
 end)
 remote("Notify").OnClientEvent:Connect(function(text: string)
 	Hud.notify(text)

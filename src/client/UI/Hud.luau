@@ -15,6 +15,7 @@ export type View = {
 	layerUnlocked: number,
 	drillName: string,
 	slotCount: number,
+	hideout: number?,
 	placedCount: number,
 	incomePerSecond: number,
 }

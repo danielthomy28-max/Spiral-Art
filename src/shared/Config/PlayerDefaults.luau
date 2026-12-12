@@ -5,7 +5,7 @@ local BaseConfig = require(script.Parent.BaseConfig)
 
 local PlayerDefaults = {}
 
-PlayerDefaults.SCHEMA_VERSION = 2
+PlayerDefaults.SCHEMA_VERSION = 3
 
 -- Returns a fresh table every call, so callers can never share state.
 function PlayerDefaults.new(nowUnix: number): Types.PlayerData

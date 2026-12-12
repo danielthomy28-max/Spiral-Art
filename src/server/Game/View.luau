@@ -20,11 +20,12 @@ export type View = {
 	placedCount: number,
 	incomePerSecond: number,
 	drillName: string,
+	hideout: number?, -- the Hideout plot this player holds on this server, if any
 }
 
 local View = {}
 
-function View.of(data: Types.PlayerData): View
+function View.of(data: Types.PlayerData, plot: number?): View
 	local placed = 0
 	for _ in data.slots do
 		placed += 1
@@ -50,6 +51,7 @@ function View.of(data: Types.PlayerData): View
 		placedCount = placed,
 		incomePerSecond = Base.incomePerSecond(data),
 		drillName = drillName,
+		hideout = plot,
 	}
 end
 

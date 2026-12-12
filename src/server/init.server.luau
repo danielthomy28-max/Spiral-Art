@@ -15,6 +15,7 @@ local Limits = require(script.Net.Limits)
 local Router = require(script.Net.Router)
 local DataService = require(script.Data.DataService)
 local Base = require(script.Base.Base)
+local Hideouts = require(script.Base.Hideouts)
 local Actions = require(script.Game.Actions)
 local BossRoom = require(script.Game.BossRoom)
 local View = require(script.Game.View)
@@ -25,7 +26,8 @@ local BaseConfig = require(Shared.Config.BaseConfig)
 type Session = {
 	data: any,
 	canSave: boolean, -- false only in Studio when the store is unavailable; such a session never writes
-	pending: { string }, -- notices from join, sent when the client asks for state (it may not be listening yet)
+	pending: { string },
+	plot: number?, -- the Hideout plot held on this server, nil if all were taken -- notices from join, sent when the client asks for state (it may not be listening yet)
 }
 
 local SAVE_INTERVAL = 60 -- seconds between autosaves
@@ -35,6 +37,7 @@ local SERVER_ID = HttpService:GenerateGUID(false)
 local folder = Remotes.create()
 local sessions: { [number]: Session } = {}
 local room = BossRoom.new()
+local hideouts = Hideouts.new(World.PLOT_COUNT)
 
 -- Used only if the real store cannot be opened; every load then fails cleanly.
 local failingStore = {
@@ -59,12 +62,24 @@ local function notify(player: Player, text: string)
 	(folder:FindFirstChild("Notify") :: RemoteEvent):FireClient(player, text)
 end
 
+-- The slot numbers that hold a Gunman, for the plot display.
+local function placedSlots(data: any): { [number]: boolean }
+	local placed: { [number]: boolean } = {}
+	for slot in data.slots do
+		placed[slot] = true
+	end
+	return placed
+end
+
 local function sync(player: Player)
 	local session = sessions[player.UserId]
 	if session == nil then
 		return
 	end
-	(folder:FindFirstChild("StateSync") :: RemoteEvent):FireClient(player, View.of(session.data))
+	(folder:FindFirstChild("StateSync") :: RemoteEvent):FireClient(player, View.of(session.data, session.plot))
+	if session.plot ~= nil then
+		World.showPlot(session.plot, session.data.slotCount, placedSlots(session.data))
+	end
 end
 
 local function refreshBosses()
@@ -101,6 +116,20 @@ local function onJoin(player: Player)
 	end
 	sessions[userId] = session
 
+	-- Give the player a Hideout plot on this server, reusing their last plot when it is free.
+	local plot = Hideouts.claim(hideouts, userId, session.data.hideout)
+	session.plot = plot
+	if plot ~= nil then
+		session.data.hideout = plot
+		World.claimPlot(plot)
+		table.insert(session.pending, "Your Hideout is BASE " .. string.format("%02d", plot))
+	else
+		table.insert(
+			session.pending,
+			"All Hideouts are taken on this server. Your Gunmen still earn, but you can't buy base slots until a plot frees up."
+		)
+	end
+
 	local earned = Base.accrue(session.data, os.time(), BaseConfig.OFFLINE_CAP_SECONDS)
 	if earned > 0 then
 		table.insert(session.pending, "Your Gunmen earned $" .. tostring(earned) .. " while you were away")
@@ -115,6 +144,10 @@ local function onLeave(player: Player)
 			dataService:release(player.UserId, session.data)
 		end
 		sessions[player.UserId] = nil
+		if session.plot ~= nil then
+			Hideouts.release(hideouts, player.UserId)
+			World.releasePlot(session.plot)
+		end
 	end
 end
 
@@ -177,6 +210,11 @@ local handlers: { [string]: (Player, any) -> () } = {
 		end)
 	end,
 	RequestBuySlot = function(player: Player)
+		local session = sessions[player.UserId]
+		if session ~= nil and session.plot == nil then
+			notify(player, "You need a Hideout on this server to buy base slots")
+			return
+		end
 		act(player, Actions.buySlot)
 	end,
 	RequestDeposit = function(player: Player, payload: any)

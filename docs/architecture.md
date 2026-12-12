@@ -206,6 +206,7 @@ export type PlayerData = {
     gunmen: { GunmanInstance }, -- owned Gunmen
     slots: { string? },         -- slot index to gunman id, nil if empty
     slotCount: number,          -- owned slots, 4 to 12 (schema v2; v1 saves migrate to 4)
+    hideout: number?,           -- last Hideout plot held, reused on join when free (schema v3; older saves have none)
     vaultCash: number,
     layerUnlocked: number,      -- deepest layer reached
     bossesDefeated: { [string]: number },

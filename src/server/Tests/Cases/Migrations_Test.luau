@@ -19,8 +19,19 @@ return function(t)
 		save.schemaVersion = 1
 		save.slotCount = nil
 		local out = Migrations.migrate(save)
-		expect.equal(out.schemaVersion, 2)
+		expect.equal(out.schemaVersion, Migrations.CURRENT_VERSION)
 		expect.equal(out.slotCount, 4)
+	end)
+
+	-- A version 2 save keeps its fields and comes out at the current version without a Hideout.
+	t.test("version 2 save keeps its fields and has no Hideout yet", function()
+		local save = PlayerDefaults.new(0)
+		save.schemaVersion = 2
+		save.cash = 42
+		local out = Migrations.migrate(save)
+		expect.equal(out.schemaVersion, Migrations.CURRENT_VERSION)
+		expect.equal(out.cash, 42)
+		expect.falsy(out.hideout)
 	end)
 
 	-- A save from a newer server must not be loaded: fields would be dropped.
