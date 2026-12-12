@@ -1,8 +1,10 @@
 --!strict
--- Builds the greybox world at runtime: the mine, the shop, the Vault, and one boss per layer.
+-- Builds the greybox map at runtime, laid out to match the concept art: a floating island,
+-- a square dig pit in the middle with three terraces (one per MVP layer), eight Hideout plots
+-- around it, and stations at the compass points.
 -- Every interaction is a ProximityPrompt with two attributes: Action (what to do) and
 -- Target (what to do it to). The client reads these and sends the matching request.
--- The layout lives in code so it can be reviewed and changed without a Studio hand-edit.
+-- Placeholder stations use the Info action, which only shows a notice.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -14,18 +16,58 @@ local Bosses = require(Shared.Config.Bosses)
 
 local World = {}
 
-local LAYER_SPACING = 60 -- studs between layers along X
+local ISLAND = 120 -- half-width of the island
+local PIT = 32 -- half-width of the dig pit
+
+local GRASS = Color3.fromRGB(120, 205, 140)
+local DIRT = Color3.fromRGB(125, 85, 60)
+local ROCK = Color3.fromRGB(80, 65, 100)
+local ROAD = Color3.fromRGB(205, 195, 175)
+local TOWER = Color3.fromRGB(190, 70, 60)
+local ROOF = Color3.fromRGB(205, 85, 75)
+local WALL = Color3.fromRGB(95, 70, 60)
+local PLOT = Color3.fromRGB(150, 225, 160)
+local FENCE = Color3.fromRGB(170, 115, 70)
+local GLOW = Color3.fromRGB(110, 230, 255)
+local TRIM = Color3.fromRGB(255, 170, 70)
+local PAD = Color3.fromRGB(150, 160, 185)
+
+-- Boss labels, updated by the server as bosses take damage.
 local bossLabels: { [string]: { label: TextLabel, name: string } } = {}
 
-local function makePart(name: string, size: Vector3, position: Vector3, color: Color3, parent: Instance): Part
+local function block(parent: Instance, name: string, size: Vector3, center: Vector3, color: Color3): Part
 	local part = Instance.new("Part")
 	part.Name = name
 	part.Size = size
-	part.Position = position
+	part.Position = center
 	part.Color = color
 	part.Anchored = true
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.Parent = parent
 	return part
+end
+
+-- A solid block whose top face sits at topY and which reaches `thick` studs down.
+-- x and z are given as the two edges of the block on each axis.
+local function slab(
+	parent: Instance,
+	name: string,
+	x0: number,
+	x1: number,
+	z0: number,
+	z1: number,
+	topY: number,
+	thick: number,
+	color: Color3
+): Part
+	return block(
+		parent,
+		name,
+		Vector3.new(x1 - x0, thick, z1 - z0),
+		Vector3.new((x0 + x1) / 2, topY - thick / 2, (z0 + z1) / 2),
+		color
+	)
 end
 
 local function addLabel(part: BasePart, text: string, height: number): TextLabel
@@ -33,6 +75,7 @@ local function addLabel(part: BasePart, text: string, height: number): TextLabel
 	gui.Size = UDim2.fromOffset(220, 36)
 	gui.StudsOffset = Vector3.new(0, height, 0)
 	gui.AlwaysOnTop = true
+	gui.MaxDistance = 80 -- hides labels from far away, so the overview is not cluttered
 	gui.Parent = part
 
 	local label = Instance.new("TextLabel")
@@ -47,7 +90,25 @@ local function addLabel(part: BasePart, text: string, height: number): TextLabel
 	return label
 end
 
--- A part with a prompt on it. The prompt's attributes tell the client what to send.
+local function addPrompt(
+	parent: Instance,
+	action: string,
+	target: string,
+	text: string,
+	objectText: string,
+	distance: number
+)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = text
+	prompt.ObjectText = objectText
+	prompt.MaxActivationDistance = distance
+	prompt.HoldDuration = 0
+	prompt:SetAttribute("Action", action)
+	prompt:SetAttribute("Target", target)
+	prompt.Parent = parent
+end
+
+-- A walkable pad with a prompt on it and its text floating above.
 local function station(
 	parent: Instance,
 	name: string,
@@ -56,123 +117,267 @@ local function station(
 	action: string,
 	target: string,
 	text: string
-): Part
-	local part = makePart(name, Vector3.new(6, 1, 6), position, color, parent)
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = text
-	prompt.ObjectText = name
-	prompt.MaxActivationDistance = 8
-	prompt.HoldDuration = 0
-	prompt:SetAttribute("Action", action)
-	prompt:SetAttribute("Target", target)
-	prompt.Parent = part
-	addLabel(part, text, 2)
-	return part
+)
+	local pad = block(parent, name, Vector3.new(5, 1, 5), position + Vector3.new(0, 0.5, 0), color)
+	addPrompt(pad, action, target, text, name, 8)
+	addLabel(pad, text, 2)
 end
 
-local function buildMine(root: Folder)
-	local mine = Instance.new("Folder")
-	mine.Name = "Mine"
-	mine.Parent = root
+-- The display name of a config entry, or a fallback if the id is unknown.
+local function nameOf(def: { name: string }?, fallback: string): string
+	return if def then def.name else fallback
+end
 
+-- A small building with a roof and a name sign. Returns the roof part.
+local function hall(parent: Instance, name: string, center: Vector3, size: Vector3, roofColor: Color3): Part
+	block(parent, name .. "Walls", size, center + Vector3.new(0, size.Y / 2, 0), WALL)
+	local roof =
+		block(parent, name .. "Roof", size + Vector3.new(2, 2, 2), center + Vector3.new(0, size.Y + 1, 0), roofColor)
+	addLabel(roof, name, 4)
+	return roof
+end
+
+-- The island: four strips around the pit, so the hole stays open.
+local function buildIsland(root: Folder)
+	local island = Instance.new("Folder")
+	island.Name = "Island"
+	island.Parent = root
+
+	local strips = {
+		{ -ISLAND, ISLAND, -ISLAND, -PIT }, -- north
+		{ -ISLAND, ISLAND, PIT, ISLAND }, -- south
+		{ -ISLAND, -PIT, -PIT, PIT }, -- west
+		{ PIT, ISLAND, -PIT, PIT }, -- east
+	}
+	for index, strip in strips do
+		slab(island, "Grass" .. index, strip[1], strip[2], strip[3], strip[4], 0, 2, GRASS)
+		slab(island, "Dirt" .. index, strip[1], strip[2], strip[3], strip[4], -2, 18, DIRT)
+	end
+	-- Rock under the whole island, so it reads as floating.
+	slab(island, "Rock", -100, 100, -100, 100, -20, 30, ROCK)
+
+	-- Roads run out from the pit to each compass point.
+	local roads = {
+		{ -6, 6, -ISLAND, -PIT },
+		{ -6, 6, PIT, ISLAND },
+		{ -ISLAND, -PIT, -6, 6 },
+		{ PIT, ISLAND, -6, 6 },
+	}
+	for index, road in roads do
+		slab(island, "Road" .. index, road[1], road[2], road[3], road[4], 0.4, 0.4, ROAD)
+	end
+
+	-- Gold trim around the pit rim.
+	local trim = {
+		{ -PIT - 1, PIT + 1, -PIT - 1.5, -PIT }, -- north
+		{ -PIT - 1, PIT + 1, PIT, PIT + 1.5 }, -- south
+		{ -PIT - 1.5, -PIT, -PIT, PIT }, -- west
+		{ PIT, PIT + 1.5, -PIT, PIT }, -- east
+	}
+	for index, t in trim do
+		slab(island, "Trim" .. index, t[1], t[2], t[3], t[4], 0.6, 0.6, TRIM)
+	end
+
+	-- Four spiral towers at the pit corners.
+	for _, sx in { -44, 44 } do
+		for _, sz in { -44, 44 } do
+			block(island, "Tower", Vector3.new(8, 22, 8), Vector3.new(sx, 11, sz), TOWER)
+			local orb = block(island, "TowerGlow", Vector3.new(5, 5, 5), Vector3.new(sx, 24, sz), GLOW)
+			orb.Shape = Enum.PartType.Ball
+			orb.Material = Enum.Material.Neon
+		end
+	end
+end
+
+-- The dig pit: three terraces that step down, one per MVP layer, joined by stairs.
+-- Ledge tops: layer 1 at -6, layer 2 at -14, layer 3 at -22.
+local LEDGES = {
+	{ top = -6, z0 = -PIT, z1 = -12 },
+	{ top = -14, z0 = -12, z1 = 8 },
+	{ top = -22, z0 = 8, z1 = PIT },
+}
+
+local function stairs(parent: Instance, x0: number, x1: number, z0: number, z1: number, topA: number, topB: number)
+	local steps = (topA - topB) / 2
+	for i = 1, steps do
+		local a = z0 + (i - 1) * (z1 - z0) / steps
+		local b = z0 + i * (z1 - z0) / steps
+		slab(parent, "Step" .. i, x0, x1, a, b, topA - 2 * i, 40, DIRT)
+	end
+end
+
+local function buildPit(mine: Folder)
+	for index, ledge in LEDGES do
+		slab(mine, "Terrace" .. index, -PIT, PIT, ledge.z0, ledge.z1, ledge.top, 40, DIRT)
+	end
+	stairs(mine, 24, 32, -12, -4, -6, -14)
+	stairs(mine, 24, 32, 8, 16, -14, -22)
+
+	-- The pit's name, floating over its middle.
+	local sign = block(mine, "SpiralDigSign", Vector3.new(1, 1, 1), Vector3.new(0, 8, 0), GRASS)
+	sign.Transparency = 1
+	sign.CanCollide = false
+	addLabel(sign, "SPIRAL DIG", 2)
+end
+
+-- Digging spots and bosses for each layer. Spot positions follow the spot ids in Shared.Config.Spots.
+local SPOT_Z = { -17, -3, 11 } -- one row of spots per layer, on its terrace
+local BOSS_Z = { -27, 4, 26 } -- each layer's boss stands at the far end of its terrace
+
+local function buildLayers(mine: Folder)
 	for layer = 1, 3 do
-		local x = (layer - 1) * LAYER_SPACING
-		local floor = makePart(
-			"Layer" .. layer .. "Floor",
-			Vector3.new(40, 2, 40),
-			Vector3.new(x, -1, 0),
-			Color3.fromRGB(120, 80, 50),
-			mine
-		)
-		addLabel(floor, "Layer " .. layer, 4)
-
+		local ledge = LEDGES[layer]
 		local index = 0
 		for _, spot in Spots.ALL do
 			if spot.layer == layer then
 				index += 1
-				local pos = Vector3.new(x + (index - 2) * 8, 2, 0)
-				station(mine, spot.id, pos, Color3.fromRGB(90, 60, 35), "Dig", spot.id, "Dig")
+				local x = (index - 2) * 16
+				station(
+					mine,
+					spot.id,
+					Vector3.new(x, ledge.top, SPOT_Z[layer]),
+					Color3.fromRGB(90, 60, 35),
+					"Dig",
+					spot.id,
+					"Dig"
+				)
 			end
 		end
 
 		local boss = Bosses.forLayer(layer)
 		if boss then
-			local bossPart =
-				makePart(boss.id, Vector3.new(8, 8, 8), Vector3.new(x, 4, 24), Color3.fromRGB(170, 40, 40), mine)
-			local prompt = Instance.new("ProximityPrompt")
-			prompt.ActionText = "Attack"
-			prompt.ObjectText = boss.name
-			prompt.MaxActivationDistance = 10
-			prompt.HoldDuration = 0
-			prompt:SetAttribute("Action", "Attack")
-			prompt:SetAttribute("Target", boss.id)
-			prompt.Parent = bossPart
+			local bossPart = block(
+				mine,
+				boss.id,
+				Vector3.new(8, 8, 8),
+				Vector3.new(0, ledge.top + 4, BOSS_Z[layer]),
+				Color3.fromRGB(170, 40, 40)
+			)
+			addPrompt(bossPart, "Attack", boss.id, "Attack", boss.name, 10)
 			bossLabels[boss.id] = { label = addLabel(bossPart, boss.name, 6), name = boss.name }
 		end
 	end
 end
 
-local function buildShop(root: Folder)
-	local shop = Instance.new("Folder")
-	shop.Name = "Shop"
-	shop.Parent = root
+-- Eight Hideout plots around the island. Each has a fence, a small house, and four Base Slot pads.
+local PLOT_CENTERS = {
+	{ 40, -95 },
+	{ -40, -95 },
+	{ 40, 95 },
+	{ -40, 95 },
+	{ 95, 40 },
+	{ 95, -40 },
+	{ -95, 40 },
+	{ -95, -40 },
+}
+local PLOT_HALF = 14
 
-	local x = -40
-	station(shop, "EquipBest", Vector3.new(x, 0.5, -26), Color3.fromRGB(200, 90, 40), "Equip", "", "Equip best drill")
-	station(shop, "Sell", Vector3.new(x, 0.5, 0), Color3.fromRGB(60, 160, 80), "Sell", "", "Sell backpack")
+local function buildPlots(root: Folder)
+	local plots = Instance.new("Folder")
+	plots.Name = "Hideouts"
+	plots.Parent = root
 
-	local z = 8
-	for _, drill in Drills.ALL do
-		if drill.price > 0 then
-			station(
-				shop,
-				drill.id,
-				Vector3.new(x, 0.5, z),
-				Color3.fromRGB(60, 120, 200),
-				"BuyDrill",
-				drill.id,
-				`Buy {drill.name} (${drill.price})`
-			)
-			z += 8
+	for index, center in PLOT_CENTERS do
+		local cx, cz = center[1], center[2]
+		local plot = Instance.new("Folder")
+		plot.Name = "Base" .. string.format("%02d", index)
+		plot.Parent = plots
+
+		slab(plot, "Lawn", cx - PLOT_HALF, cx + PLOT_HALF, cz - PLOT_HALF, cz + PLOT_HALF, 0.5, 0.5, PLOT)
+		-- Fence on all four sides.
+		block(plot, "FenceN", Vector3.new(2 * PLOT_HALF, 2, 0.6), Vector3.new(cx, 1.5, cz - PLOT_HALF), FENCE)
+		block(plot, "FenceS", Vector3.new(2 * PLOT_HALF, 2, 0.6), Vector3.new(cx, 1.5, cz + PLOT_HALF), FENCE)
+		block(plot, "FenceW", Vector3.new(0.6, 2, 2 * PLOT_HALF), Vector3.new(cx - PLOT_HALF, 1.5, cz), FENCE)
+		block(plot, "FenceE", Vector3.new(0.6, 2, 2 * PLOT_HALF), Vector3.new(cx + PLOT_HALF, 1.5, cz), FENCE)
+
+		block(plot, "House", Vector3.new(10, 5, 10), Vector3.new(cx, 3, cz), WALL)
+		local roof = block(plot, "Roof", Vector3.new(13, 2, 13), Vector3.new(cx, 6.5, cz), ROOF)
+		addLabel(roof, "BASE " .. string.format("%02d", index), 3)
+
+		for _, sx in { -8, 8 } do
+			for _, sz in { -8, 8 } do
+				local slot = block(plot, "Slot", Vector3.new(2.6, 0.3, 2.6), Vector3.new(cx + sx, 0.8, cz + sz), GLOW)
+				slot.Material = Enum.Material.Neon
+			end
 		end
 	end
-	for _, gunman in Gunmen.ALL do
-		if gunman.shop then
-			station(
-				shop,
-				gunman.id,
-				Vector3.new(x, 0.5, z),
-				Color3.fromRGB(200, 170, 60),
-				"BuyGunman",
-				gunman.id,
-				`Hire {gunman.name} (${gunman.price})`
-			)
-			z += 8
-		end
-	end
-	station(shop, "BaseSlot", Vector3.new(x, 0.5, z), Color3.fromRGB(140, 140, 160), "BuySlot", "", "Buy base slot")
+end
 
+-- The four stations on the compass points, plus two placeholders from the concept art.
+local function buildStations(root: Folder)
+	local stations = Instance.new("Folder")
+	stations.Name = "Stations"
+	stations.Parent = root
+
+	-- DRILLS, north-west of the pit: the drill shop and the equip button.
+	hall(stations, "DRILLS", Vector3.new(-22, 0, -70), Vector3.new(20, 6, 12), ROOF)
 	station(
-		shop,
-		"VaultDeposit",
-		Vector3.new(x, 0.5, -10),
-		Color3.fromRGB(90, 60, 160),
-		"Deposit",
-		"",
-		"Deposit all to Vault"
+		stations,
+		"BuyAuger",
+		Vector3.new(-32, 0, -58),
+		PAD,
+		"BuyDrill",
+		"MkIAuger",
+		"Buy " .. nameOf(Drills.get("MkIAuger"), "Mk I Auger")
 	)
 	station(
-		shop,
-		"VaultWithdraw",
-		Vector3.new(x, 0.5, -18),
-		Color3.fromRGB(90, 60, 160),
-		"Withdraw",
-		"",
-		"Withdraw all from Vault"
+		stations,
+		"BuySpiralBore",
+		Vector3.new(-22, 0, -58),
+		PAD,
+		"BuyDrill",
+		"MkIISpiralBore",
+		"Buy " .. nameOf(Drills.get("MkIISpiralBore"), "Mk II Spiral Bore")
+	)
+	station(stations, "EquipBest", Vector3.new(-12, 0, -58), PAD, "Equip", "", "Equip best drill")
+
+	-- SELL, east of the pit: sell the backpack, and use the Vault.
+	hall(stations, "SELL", Vector3.new(66, 0, -22), Vector3.new(20, 6, 12), ROOF)
+	station(stations, "Sell", Vector3.new(58, 0, -10), PAD, "Sell", "", "Sell backpack")
+	station(stations, "VaultDeposit", Vector3.new(68, 0, -10), PAD, "Deposit", "", "Deposit all to Vault")
+	station(stations, "VaultWithdraw", Vector3.new(78, 0, -10), PAD, "Withdraw", "", "Withdraw all from Vault")
+
+	-- FUSE, west of the pit. The concept art labels this station, but its purpose is not designed yet,
+	-- so it holds the Gunmen shop until the design is set.
+	hall(stations, "FUSE", Vector3.new(-66, 0, -22), Vector3.new(20, 6, 12), ROOF)
+	station(
+		stations,
+		"HireScout",
+		Vector3.new(-58, 0, -10),
+		PAD,
+		"BuyGunman",
+		"gunman_scout",
+		"Hire " .. nameOf(Gunmen.get("gunman_scout"), "Scout")
+	)
+	station(
+		stations,
+		"HireBrawler",
+		Vector3.new(-68, 0, -10),
+		PAD,
+		"BuyGunman",
+		"gunman_brawler",
+		"Hire " .. nameOf(Gunmen.get("gunman_brawler"), "Brawler")
+	)
+	station(stations, "BaseSlot", Vector3.new(-78, 0, -10), PAD, "BuySlot", "", "Buy base slot")
+
+	-- LIFT, south of the pit: placeholder until the lift between the mine and the Hideouts is built.
+	hall(stations, "LIFT", Vector3.new(22, 0, 70), Vector3.new(20, 6, 12), ROOF)
+	station(stations, "LiftInfo", Vector3.new(22, 0, 58), PAD, "Info", "LIFT: coming soon", "Lift: coming soon")
+
+	-- SPIRAL OUTPOST, south-west: placeholder until its role is designed.
+	hall(stations, "SPIRAL OUTPOST", Vector3.new(-50, 0, 60), Vector3.new(16, 6, 12), ROOF)
+	station(
+		stations,
+		"OutpostInfo",
+		Vector3.new(-50, 0, 52),
+		PAD,
+		"Info",
+		"Spiral Outpost: coming soon",
+		"Spiral Outpost: coming soon"
 	)
 end
 
--- Builds the whole world under Workspace.World, replacing any earlier build.
+-- Builds the whole map under Workspace.World, replacing any earlier build.
 function World.build()
 	local old = Workspace:FindFirstChild("World")
 	if old then
@@ -182,8 +387,22 @@ function World.build()
 	root.Name = "World"
 	root.Parent = Workspace
 
-	buildMine(root)
-	buildShop(root)
+	buildIsland(root)
+
+	local mine = Instance.new("Folder")
+	mine.Name = "Mine"
+	mine.Parent = root
+	buildPit(mine)
+	buildLayers(mine)
+
+	buildPlots(root)
+	buildStations(root)
+
+	-- The place's SpawnLocation sits at the origin, in the middle of the dig pit. Move it to the south lane.
+	local spawn = Workspace:FindFirstChildOfClass("SpawnLocation")
+	if spawn then
+		spawn.Position = Vector3.new(0, 0.5, 60)
+	end
 end
 
 -- Shows a boss's health above its block. Called by the server after every change.
