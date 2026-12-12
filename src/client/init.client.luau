@@ -17,9 +17,13 @@ end
 local latest: Hud.View? = nil
 local hasState = false
 
+-- The Hideout plot the server gave this player, or nil. Kept so the prompts can be fixed up
+-- when they replicate, which can happen after the first state arrives.
+local myPlot: number? = nil
+
 -- Enables the Buy base slot prompt only at the player's own plot. This only hides the prompt
 -- elsewhere; the server still allows a purchase from anywhere, since it only changes the buyer's own save.
-local function applyPlotPrompts(mine: number?)
+local function applyPlotPrompts()
 	local world = workspace:WaitForChild("World", 10)
 	if world == nil then
 		return
@@ -32,17 +36,29 @@ local function applyPlotPrompts(mine: number?)
 		local index = plot:GetAttribute("Plot")
 		for _, prompt in plot:GetDescendants() do
 			if prompt:IsA("ProximityPrompt") and prompt:GetAttribute("Action") == "BuySlot" then
-				prompt.Enabled = mine ~= nil and index == mine
+				prompt.Enabled = myPlot ~= nil and index == myPlot
 			end
 		end
 	end
 end
 
+-- Plots can replicate after the first state, so the rule is applied again as each prompt arrives.
+task.spawn(function()
+	local world = workspace:WaitForChild("World")
+	local hideouts = world:WaitForChild("Hideouts")
+	hideouts.DescendantAdded:Connect(function(item)
+		if item:IsA("ProximityPrompt") then
+			task.defer(applyPlotPrompts)
+		end
+	end)
+end)
+
 remote("StateSync").OnClientEvent:Connect(function(view: Hud.View)
 	hasState = true
 	latest = view
+	myPlot = view.hideout
 	Hud.update(view)
-	applyPlotPrompts(view.hideout)
+	applyPlotPrompts()
 end)
 remote("Notify").OnClientEvent:Connect(function(text: string)
 	Hud.notify(text)
