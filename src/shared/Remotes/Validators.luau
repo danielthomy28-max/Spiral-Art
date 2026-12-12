@@ -129,6 +129,14 @@ Validators.RequestBuySlot = function(payload: any): (boolean, string?)
 	return true, nil
 end
 
+-- Equipping the best drill takes no payload; the server picks the drill.
+Validators.RequestEquip = function(payload: any): (boolean, string?)
+	if payload ~= nil then
+		return false, "RequestEquip takes no payload"
+	end
+	return true, nil
+end
+
 -- Asking for the current state takes no payload.
 Validators.RequestState = function(payload: any): (boolean, string?)
 	if payload ~= nil then

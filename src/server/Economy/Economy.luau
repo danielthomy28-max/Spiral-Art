@@ -51,4 +51,29 @@ function Economy.buyDrill(data: Types.PlayerData, drillId: string, uid: string):
 	return true, nil
 end
 
+-- Equips the owned drill with the highest Damage stat. A tie goes to the newer drill,
+-- so a drill that was just granted is equipped over an older one with the same Damage.
+-- Returns (true, nil) when the equipped drill changes, or (false, reason).
+-- Reasons: "no_drills", "already_best".
+function Economy.equipBest(data: Types.PlayerData): (boolean, string?)
+	local bestUid: string? = nil
+	local bestDamage = -1
+	for _, drill in data.drills do
+		local damage = drill.stats.Damage or 0
+		if damage >= bestDamage then
+			bestUid = drill.uid
+			bestDamage = damage
+		end
+	end
+
+	if bestUid == nil then
+		return false, "no_drills"
+	end
+	if bestUid == data.equippedDrillId then
+		return false, "already_best"
+	end
+	data.equippedDrillId = bestUid
+	return true, nil
+end
+
 return Economy

@@ -25,6 +25,7 @@ local BaseConfig = require(Shared.Config.BaseConfig)
 type Session = {
 	data: any,
 	canSave: boolean, -- false only in Studio when the store is unavailable; such a session never writes
+	pending: { string }, -- notices from join, sent when the client asks for state (it may not be listening yet)
 }
 
 local SAVE_INTERVAL = 60 -- seconds between autosaves
@@ -85,20 +86,24 @@ local function onJoin(player: Player)
 		return
 	end
 
+	local session: Session
 	if status == "loaded" and data then
-		sessions[userId] = { data = data, canSave = true }
+		session = { data = data, canSave = true, pending = {} }
 	elseif RunService:IsStudio() and status == "error" then
-		sessions[userId] = { data = PlayerDefaults.new(os.time()), canSave = false }
-		notify(player, "Studio: saving is off. Enable API access to save progress.")
+		session = {
+			data = PlayerDefaults.new(os.time()),
+			canSave = false,
+			pending = { "Studio: saving is off. Enable API access to save progress." },
+		}
 	else
 		player:Kick("Your save could not be loaded. Please rejoin.")
 		return
 	end
+	sessions[userId] = session
 
-	local session = sessions[userId]
 	local earned = Base.accrue(session.data, os.time(), BaseConfig.OFFLINE_CAP_SECONDS)
 	if earned > 0 then
-		notify(player, "Your Gunmen earned $" .. tostring(earned) .. " while you were away")
+		table.insert(session.pending, "Your Gunmen earned $" .. tostring(earned) .. " while you were away")
 	end
 	sync(player)
 end
@@ -125,8 +130,20 @@ local function act(player: Player, run: (any) -> (boolean, string))
 end
 
 local handlers: { [string]: (Player, any) -> () } = {
+	-- The client asks for state until it gets some, so this also delivers any notices queued at join.
 	RequestState = function(player: Player)
+		local session = sessions[player.UserId]
+		if session == nil then
+			return
+		end
+		for _, text in session.pending do
+			notify(player, text)
+		end
+		session.pending = {}
 		sync(player)
+	end,
+	RequestEquip = function(player: Player)
+		act(player, Actions.equipBest)
 	end,
 	RequestDig = function(player: Player, payload: any)
 		act(player, function(data)

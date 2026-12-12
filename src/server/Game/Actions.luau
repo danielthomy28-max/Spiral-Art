@@ -12,6 +12,7 @@ local Server = script.Parent.Parent
 local Mining = require(Server.Mining.Mining)
 local Economy = require(Server.Economy.Economy)
 local Base = require(Server.Base.Base)
+local View = require(script.Parent.View)
 
 local Actions = {}
 
@@ -120,6 +121,20 @@ function Actions.withdraw(data: Types.PlayerData, amount: number): (boolean, str
 		return false, VAULT_REASONS[reason or ""] or "Can't withdraw"
 	end
 	return true, "Withdrew $" .. tostring(amount)
+end
+
+local EQUIP_REASONS: { [string]: string } = {
+	no_drills = "You have no drills",
+	already_best = "Your best drill is already equipped",
+}
+
+-- Equips the owned drill with the highest Damage stat.
+function Actions.equipBest(data: Types.PlayerData): (boolean, string)
+	local ok, reason = Economy.equipBest(data)
+	if not ok then
+		return false, EQUIP_REASONS[reason or ""] or "Can't equip"
+	end
+	return true, "Equipped " .. View.of(data).drillName
 end
 
 return Actions

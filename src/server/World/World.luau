@@ -118,6 +118,7 @@ local function buildShop(root: Folder)
 	shop.Parent = root
 
 	local x = -40
+	station(shop, "EquipBest", Vector3.new(x, 0.5, -26), Color3.fromRGB(200, 90, 40), "Equip", "", "Equip best drill")
 	station(shop, "Sell", Vector3.new(x, 0.5, 0), Color3.fromRGB(60, 160, 80), "Sell", "", "Sell backpack")
 
 	local z = 8

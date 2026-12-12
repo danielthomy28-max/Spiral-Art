@@ -18,6 +18,7 @@ Names.requests = {
 	"RequestBuyGunman",
 	"RequestBuySlot",
 	"RequestState",
+	"RequestEquip",
 } :: { string }
 
 Names.events = {

@@ -15,8 +15,10 @@ local function remote(name: string): RemoteEvent
 end
 
 local latest: Hud.View? = nil
+local hasState = false
 
 remote("StateSync").OnClientEvent:Connect(function(view: Hud.View)
+	hasState = true
 	latest = view
 	Hud.update(view)
 end)
@@ -42,6 +44,8 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt,
 		remote("RequestBuyGunman"):FireServer({ gunmanId = target })
 	elseif action == "BuySlot" then
 		remote("RequestBuySlot"):FireServer()
+	elseif action == "Equip" then
+		remote("RequestEquip"):FireServer()
 	elseif action == "Deposit" then
 		local cash = if latest then latest.cash else 0
 		if cash < 1 then
@@ -61,5 +65,11 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt,
 	end
 end)
 
--- Ask for the current state once the listeners are in place, so a state sent before this point is not missed.
-remote("RequestState"):FireServer()
+-- Ask for the state until it arrives. The server may still be loading the save, and
+-- join notices are delivered only when the client asks, so retrying covers both.
+task.spawn(function()
+	while not hasState do
+		remote("RequestState"):FireServer()
+		task.wait(1)
+	end
+end)
