@@ -54,6 +54,16 @@ function Base.accrue(data: Types.PlayerData, now: number, capSeconds: number): n
 	return earned
 end
 
+-- The lowest owned slot with no Gunman in it, or nil if every owned slot is full.
+function Base.firstFreeSlot(data: Types.PlayerData): number?
+	for slot = 1, data.slotCount do
+		if data.slots[slot] == nil then
+			return slot
+		end
+	end
+	return nil
+end
+
 -- Puts an owned Gunman into a slot. Returns (true, nil) or (false, reason).
 -- Reasons: "unknown_gunman", "already_placed", "slot_out_of_range", "slot_occupied".
 function Base.placeGunman(data: Types.PlayerData, uid: string, slot: number): (boolean, string?)

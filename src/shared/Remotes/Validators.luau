@@ -110,6 +110,33 @@ end
 Validators.RequestStealStart = validateTargetUser
 Validators.RequestStealCancel = validateTargetUser
 
+Validators.RequestBuyGunman = function(payload: any): (boolean, string?)
+	local ok, reason = requireTable(payload)
+	if not ok then
+		return false, reason
+	end
+	if not isId(payload.gunmanId) then
+		return false, "gunmanId must be a string of 1 to 64 characters"
+	end
+	return true, nil
+end
+
+-- Buying a slot takes no payload.
+Validators.RequestBuySlot = function(payload: any): (boolean, string?)
+	if payload ~= nil then
+		return false, "RequestBuySlot takes no payload"
+	end
+	return true, nil
+end
+
+-- Asking for the current state takes no payload.
+Validators.RequestState = function(payload: any): (boolean, string?)
+	if payload ~= nil then
+		return false, "RequestState takes no payload"
+	end
+	return true, nil
+end
+
 -- Returns the validator for a request name, or nil if the name is unknown.
 function Validators.get(name: string): ((any) -> (boolean, string?))?
 	local fn = (Validators :: any)[name]

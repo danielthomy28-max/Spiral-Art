@@ -1,1 +1,65 @@
-print("Hello world, from client!")
+--!strict
+-- Client boot for the greybox slice. The client only sends requests and shows what the server says.
+-- Prompts carry Action and Target attributes; this file turns a triggered prompt into a request.
+
+local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Hud = require(script.UI.Hud)
+
+local localPlayer = Players.LocalPlayer
+local folder = ReplicatedStorage:WaitForChild("Remotes")
+
+local function remote(name: string): RemoteEvent
+	return folder:WaitForChild(name) :: RemoteEvent
+end
+
+local latest: Hud.View? = nil
+
+remote("StateSync").OnClientEvent:Connect(function(view: Hud.View)
+	latest = view
+	Hud.update(view)
+end)
+remote("Notify").OnClientEvent:Connect(function(text: string)
+	Hud.notify(text)
+end)
+
+ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, who: Player)
+	if who ~= localPlayer then
+		return
+	end
+
+	local action = prompt:GetAttribute("Action")
+	local target = prompt:GetAttribute("Target")
+
+	if action == "Dig" then
+		remote("RequestDig"):FireServer({ targetId = target })
+	elseif action == "Sell" then
+		remote("RequestSell"):FireServer()
+	elseif action == "BuyDrill" then
+		remote("RequestBuy"):FireServer({ itemId = target })
+	elseif action == "BuyGunman" then
+		remote("RequestBuyGunman"):FireServer({ gunmanId = target })
+	elseif action == "BuySlot" then
+		remote("RequestBuySlot"):FireServer()
+	elseif action == "Deposit" then
+		local cash = if latest then latest.cash else 0
+		if cash < 1 then
+			Hud.notify("No cash to deposit")
+		else
+			remote("RequestDeposit"):FireServer({ amount = cash })
+		end
+	elseif action == "Withdraw" then
+		local vault = if latest then latest.vaultCash else 0
+		if vault < 1 then
+			Hud.notify("Nothing in the Vault")
+		else
+			remote("RequestWithdraw"):FireServer({ amount = vault })
+		end
+	elseif action == "Attack" then
+		remote("RequestAttackBoss"):FireServer({ bossId = target })
+	end
+end)
+
+-- Ask for the current state once the listeners are in place, so a state sent before this point is not missed.
+remote("RequestState"):FireServer()

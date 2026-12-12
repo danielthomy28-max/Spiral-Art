@@ -13,6 +13,9 @@ local Limits = {
 	RequestAttackBoss = { capacity = 10, refillPerSecond = 4 },
 	RequestStealStart = { capacity = 3, refillPerSecond = 0.2 },
 	RequestStealCancel = { capacity = 3, refillPerSecond = 0.2 },
+	RequestBuyGunman = { capacity = 5, refillPerSecond = 1 },
+	RequestBuySlot = { capacity = 5, refillPerSecond = 1 },
+	RequestState = { capacity = 3, refillPerSecond = 0.5 },
 }
 
 return Limits

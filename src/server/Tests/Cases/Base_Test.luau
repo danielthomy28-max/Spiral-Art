@@ -73,6 +73,23 @@ return function(t)
 		expect.equal(data.lastSeenUnix, 100)
 	end)
 
+	-- The first free slot is the lowest owned slot with nothing in it.
+	t.test("firstFreeSlot skips filled slots", function()
+		local data = PlayerDefaults.new(0)
+		data.slots[1] = "g1"
+		data.slots[3] = "g2"
+		expect.equal(Base.firstFreeSlot(data), 2)
+	end)
+
+	-- When every owned slot is full there is no free slot.
+	t.test("firstFreeSlot is nil when all owned slots are full", function()
+		local data = PlayerDefaults.new(0)
+		for slot = 1, data.slotCount do
+			data.slots[slot] = "g" .. slot
+		end
+		expect.falsy(Base.firstFreeSlot(data))
+	end)
+
 	-- A placed Gunman takes the slot and is recorded as placed.
 	t.test("place Gunman fills the slot", function()
 		local data = withGunman(PlayerDefaults.new(0), "gunman_scout", "g1", "Common")
