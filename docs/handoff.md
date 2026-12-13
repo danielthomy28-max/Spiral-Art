@@ -68,7 +68,7 @@ Each item lists what to do, what to check, and whether it needs the user.
 - Server validates everything. The client only requests and shows progress.
 - Needs a two-player test in Play to confirm.
 
-**Q4. Leaderboards and TextService (step 8)**
+**Q4. Leaderboards and TextService (step 8)** (in-server leaderstats done. Global board code is written in `Game/GlobalBoard.luau`, writing Wealth to the OrderedDataStore `GlobalWealth` on autosave, leave, and shutdown. It needs the user to register `GlobalWealth` in Creator Hub, set the stat to `Wealth`, turn on Active leaderboard, and publish. TextService has nothing to filter yet, since there is no player-written text)
 - Add leaderboards from DataStore or OrderedDataStore. Read the current Roblox docs with the best-practices tool before you pick one.
 - Any player-written text goes through TextService filtering.
 - Needs the place to be published before the DataStore part can run.

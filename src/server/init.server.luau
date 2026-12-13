@@ -20,6 +20,7 @@ local Actions = require(script.Game.Actions)
 local Mining = require(script.Mining.Mining)
 local Steal = require(script.Steal.Steal)
 local Leaderboard = require(script.Game.Leaderboard)
+local GlobalBoard = require(script.Game.GlobalBoard)
 local BossRoom = require(script.Game.BossRoom)
 local View = require(script.Game.View)
 local World = require(script.World.World)
@@ -60,6 +61,20 @@ local dataService = DataService.new({
 	serverId = SERVER_ID,
 	now = os.time,
 })
+
+-- The global leaderboard store. If it can't be opened, the global writes do nothing.
+local globalOk, globalStore = pcall(function()
+	return DataStoreService:GetOrderedDataStore(GlobalBoard.STORE_NAME)
+end)
+local globalWriteOpen = if globalOk then globalStore else nil
+
+-- Writes one player's wealth to the global board, and warns when the write fails.
+local function writeGlobal(userId: number, data: any)
+	local ok, reason = GlobalBoard.write(globalWriteOpen, userId, Leaderboard.stats(data).Wealth)
+	if not ok and globalWriteOpen ~= nil then
+		warn("[Global] could not write wealth for " .. tostring(userId) .. ": " .. tostring(reason))
+	end
+end
 
 local function newUid(): string
 	return HttpService:GenerateGUID(false)
@@ -303,6 +318,7 @@ local function onLeave(player: Player)
 	if session ~= nil then
 		if session.canSave then
 			dataService:release(player.UserId, session.data)
+			writeGlobal(player.UserId, session.data)
 		end
 		activeSteals[player.UserId] = nil
 		sessions[player.UserId] = nil
@@ -474,6 +490,7 @@ task.spawn(function()
 		for userId, session in sessions do
 			if session.canSave then
 				dataService:save(userId, session.data)
+				writeGlobal(userId, session.data)
 			end
 		end
 	end
@@ -500,6 +517,7 @@ game:BindToClose(function()
 	for userId, session in sessions do
 		if session.canSave then
 			dataService:release(userId, session.data)
+			writeGlobal(userId, session.data)
 		end
 	end
 end)
