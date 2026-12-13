@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Hud = require(script.UI.Hud)
+local Effects = require(script.Fx.Effects)
 
 local localPlayer = Players.LocalPlayer
 local folder = ReplicatedStorage:WaitForChild("Remotes")
@@ -59,6 +60,9 @@ remote("StateSync").OnClientEvent:Connect(function(view: Hud.View)
 	myPlot = view.hideout
 	Hud.update(view)
 	applyPlotPrompts()
+end)
+remote("Effect").OnClientEvent:Connect(function(kind: string)
+	Effects.play(kind)
 end)
 remote("Notify").OnClientEvent:Connect(function(text: string)
 	Hud.notify(text)

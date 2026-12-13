@@ -20,24 +20,46 @@ export type View = {
 	incomePerSecond: number,
 }
 
+local PANEL = Color3.fromRGB(14, 16, 26)
+local ACCENT = Color3.fromRGB(110, 230, 255)
+
 local gui = Instance.new("ScreenGui")
 gui.Name = "HUD"
 gui.ResetOnSpawn = false
 gui.Parent = playerGui
+
+-- Gives a panel rounded corners, a thin accent outline, and inner padding.
+local function style(panel: GuiObject, strokeTransparency: number)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 8)
+	corner.Parent = panel
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = ACCENT
+	stroke.Thickness = 1.5
+	stroke.Transparency = strokeTransparency
+	stroke.Parent = panel
+
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0, 10)
+	padding.PaddingRight = UDim.new(0, 10)
+	padding.Parent = panel
+end
 
 local function makeLabel(name: string, y: number): TextLabel
 	local label = Instance.new("TextLabel")
 	label.Name = name
 	label.Size = UDim2.fromOffset(340, 26)
 	label.Position = UDim2.fromOffset(16, y)
-	label.BackgroundColor3 = Color3.new(0, 0, 0)
-	label.BackgroundTransparency = 0.4
+	label.BackgroundColor3 = PANEL
+	label.BackgroundTransparency = 0.25
 	label.TextColor3 = Color3.new(1, 1, 1)
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.Font = Enum.Font.GothamBold
 	label.TextSize = 18
 	label.Text = ""
 	label.Parent = gui
+	style(label, 0.5)
 	return label
 end
 
@@ -55,13 +77,14 @@ notice.Name = "Notice"
 notice.Size = UDim2.fromOffset(640, 32)
 notice.AnchorPoint = Vector2.new(0.5, 1)
 notice.Position = UDim2.new(0.5, 0, 1, -24)
-notice.BackgroundColor3 = Color3.new(0, 0, 0)
-notice.BackgroundTransparency = 0.4
+notice.BackgroundColor3 = PANEL
+notice.BackgroundTransparency = 0.25
 notice.TextColor3 = Color3.new(1, 1, 1)
 notice.Font = Enum.Font.GothamBold
 notice.TextSize = 20
 notice.Text = ""
 notice.Parent = gui
+style(notice, 0.2)
 
 local Hud = {}
 

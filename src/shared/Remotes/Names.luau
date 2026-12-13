@@ -26,6 +26,7 @@ Names.events = {
 	"StateSync",
 	"StateDelta",
 	"Notify",
+	"Effect",
 } :: { string }
 
 -- Name of the folder under ReplicatedStorage that holds the remotes.
