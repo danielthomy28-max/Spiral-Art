@@ -98,6 +98,9 @@ function Builder.Build(source: Instance, tier: number): Tool
 		p.Color = colors[key] or cfg.DarkColor
 		p.Material = Enum.Material.Metal
 		p.Reflectance = 0
+		if (key == "Handle" or key == "Collar") and cfg.BodyMaterial then
+			p.Material = cfg.BodyMaterial
+		end
 		if key == "Bit" then
 			p.Material = cfg.BitMaterial
 			p.Reflectance = cfg.BitReflectance
