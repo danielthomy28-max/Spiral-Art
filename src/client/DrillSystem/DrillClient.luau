@@ -18,6 +18,7 @@ type State = {
 	cfg: any,
 	tier: number,
 	motor: Motor6D?,
+	baseC0: CFrame,
 	bit: BasePart?,
 	light: PointLight?,
 	emitters: { ParticleEmitter },
@@ -80,6 +81,8 @@ local function attach(tool: Tool)
 		cfg = cfg,
 		tier = tier,
 		motor = motor,
+		-- Spin is written to C0 (not Transform): Transform writes do not take effect on tool Motor6Ds
+		baseC0 = if motor then motor.C0 else CFrame.identity,
 		bit = bit,
 		light = tool:FindFirstChildWhichIsA("PointLight", true),
 		emitters = {},
@@ -159,7 +162,7 @@ RunService.RenderStepped:Connect(function(dt)
 
 		-- 1) bit spin
 		if s.motor then
-			s.motor.Transform = CFrame.Angles(0, s.angle, 0)
+			s.motor.C0 = s.baseC0 * CFrame.Angles(0, s.angle, 0)
 		end
 
 		-- 2) orbiting ribbons (spin faster with power; tilted for the helix look)

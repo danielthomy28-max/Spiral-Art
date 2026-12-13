@@ -512,11 +512,11 @@ task.spawn(function()
 	end
 end)
 
--- On shutdown, write every session that may write and release its lock.
 -- Drill kit: its own tools and tiers, running alongside the base-game drills.
 local DrillServer = require(script.DrillSystem.DrillServer)
 DrillServer.start()
 
+-- On shutdown, write every session that may write and release its lock.
 game:BindToClose(function()
 	for userId, session in sessions do
 		if session.canSave then

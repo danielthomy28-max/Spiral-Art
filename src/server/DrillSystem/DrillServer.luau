@@ -43,8 +43,13 @@ local function giveDrill(player: Player)
 		warn("Missing drill model for tier " .. tier)
 		return
 	end
-	-- replace any old drill
 	local backpack = player:FindFirstChildOfClass("Backpack")
+	if not backpack then
+		return
+	end
+	-- Build the new drill first, so a failed build never leaves the player with no drill
+	local tool = Builder.Build(source, tier)
+	-- replace any old drill
 	for _, container in { backpack, player.Character } do
 		if container then
 			for _, t in container:GetChildren() do
@@ -54,10 +59,6 @@ local function giveDrill(player: Player)
 			end
 		end
 	end
-	if not backpack then
-		return
-	end
-	local tool = Builder.Build(source, tier)
 	hook(tool)
 	tool.Parent = backpack
 end
