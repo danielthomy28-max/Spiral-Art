@@ -7,8 +7,6 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Hud = require(script.UI.Hud)
 local Effects = require(script.Fx.Effects)
-local GunmanPreview = require(script.Gunman.GunmanPreview)
-GunmanPreview.start()
 -- Drill kit client: animates every drill tool. Required for its side effects.
 require(script.DrillSystem.DrillClient)
 
