@@ -17,6 +17,8 @@ local DataService = require(script.Data.DataService)
 local Base = require(script.Base.Base)
 local Hideouts = require(script.Base.Hideouts)
 local Actions = require(script.Game.Actions)
+local Mining = require(script.Mining.Mining)
+local Steal = require(script.Steal.Steal)
 local BossRoom = require(script.Game.BossRoom)
 local View = require(script.Game.View)
 local World = require(script.World.World)
@@ -28,6 +30,7 @@ type Session = {
 	canSave: boolean, -- false only in Studio when the store is unavailable; such a session never writes
 	pending: { string }, -- notices from join, sent when the client asks for state (it may not be listening yet)
 	plot: number?, -- the Hideout plot held on this server, nil if all were taken
+	lastDigAt: number?, -- os.clock() of the last accepted dig, for the dig cooldown
 }
 
 local SAVE_INTERVAL = 60 -- seconds between autosaves
@@ -38,6 +41,9 @@ local folder = Remotes.create()
 local sessions: { [number]: Session } = {}
 local room = BossRoom.new()
 local hideouts = Hideouts.new(World.PLOT_COUNT)
+-- Drills in progress, by thief user id. `token` tells a finished drill from a cancelled one.
+local activeSteals: { [number]: { victimId: number, plot: number, token: number } } = {}
+local stealCounter = 0
 
 -- Used only if the real store cannot be opened; every load then fails cleanly.
 local failingStore = {
@@ -94,6 +100,123 @@ local function refreshBosses()
 	end
 end
 
+-- Stealing. A thief stands at another player's Hideout and drills for Steal.DURATION seconds.
+-- The server times the drill, checks range at the start and at the end, and saves both players.
+local STEAL_RANGE = 20 -- studs from the plot centre, measured flat
+local STEAL_REASONS: { [string]: string } = {
+	shielded = "That Vault is shielded",
+	new_player = "That player is too new to rob",
+	protected = "That Vault was just robbed. Try again later",
+	daily_limit = "That Vault has been robbed enough today",
+	empty_vault = "That Vault has nothing to take",
+}
+
+-- True when the player stands within STEAL_RANGE of the plot.
+local function nearPlot(player: Player, plot: number): boolean
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	local center = World.plotPosition(plot)
+	if root == nil or center == nil or not root:IsA("BasePart") then
+		return false
+	end
+	local offset = (root :: BasePart).Position - center
+	return Vector3.new(offset.X, 0, offset.Z).Magnitude <= STEAL_RANGE
+end
+
+local function cancelSteal(player: Player)
+	if activeSteals[player.UserId] ~= nil then
+		activeSteals[player.UserId] = nil
+		notify(player, "You stopped drilling")
+	end
+end
+
+-- Runs when the drill time is up. A call for a cancelled or replaced drill does nothing.
+local function resolveSteal(thiefId: number, token: number)
+	local steal = activeSteals[thiefId]
+	if steal == nil or steal.token ~= token then
+		return
+	end
+	activeSteals[thiefId] = nil
+
+	local thief = Players:GetPlayerByUserId(thiefId)
+	local thiefSession = sessions[thiefId]
+	if thief == nil or thiefSession == nil then
+		return
+	end
+	local victimSession = sessions[steal.victimId]
+	if victimSession == nil or victimSession.plot ~= steal.plot then
+		notify(thief, "The Vault is gone. The steal failed")
+		return
+	end
+	if not nearPlot(thief, steal.plot) then
+		notify(thief, "You moved too far from the Vault. The steal failed")
+		return
+	end
+	local now = os.time()
+	local ok, reason = Steal.canRob(victimSession.data, now)
+	if not ok then
+		notify(thief, STEAL_REASONS[reason or ""] or "That Vault can't be robbed right now")
+		return
+	end
+
+	local amount = Steal.apply(thiefSession.data, victimSession.data, now)
+	local label = "BASE " .. string.format("%02d", steal.plot)
+	notify(thief, "You took $" .. tostring(amount) .. " from " .. label)
+	effect(thief, "sell")
+	sync(thief)
+	local victim = Players:GetPlayerByUserId(steal.victimId)
+	if victim ~= nil then
+		notify(victim, label .. " was robbed. You lost $" .. tostring(amount))
+		sync(victim)
+	end
+end
+
+local function startSteal(player: Player, targetUserId: number)
+	local thiefId = player.UserId
+	if sessions[thiefId] == nil then
+		return
+	end
+	-- Pressing Steal again while drilling stops the drill.
+	if activeSteals[thiefId] ~= nil then
+		cancelSteal(player)
+		return
+	end
+	if targetUserId == thiefId then
+		notify(player, "You can't rob your own Vault")
+		return
+	end
+	local victimSession = sessions[targetUserId]
+	if victimSession == nil or victimSession.plot == nil then
+		notify(player, "That Hideout is not on this server")
+		return
+	end
+	local plot = victimSession.plot
+	if not nearPlot(player, plot) then
+		notify(player, "Walk up to the Hideout first")
+		return
+	end
+	local ok, reason = Steal.canRob(victimSession.data, os.time())
+	if not ok then
+		notify(player, STEAL_REASONS[reason or ""] or "That Vault can't be robbed right now")
+		return
+	end
+
+	stealCounter += 1
+	local token = stealCounter
+	activeSteals[thiefId] = { victimId = targetUserId, plot = plot, token = token }
+	notify(
+		player,
+		"Drilling into BASE " .. string.format("%02d", plot) .. ". Hold still for " .. tostring(Steal.DURATION) .. "s"
+	)
+	local victim = Players:GetPlayerByUserId(targetUserId)
+	if victim ~= nil then
+		notify(victim, "Someone is drilling into your Vault!")
+	end
+	task.delay(Steal.DURATION, function()
+		resolveSteal(thiefId, token)
+	end)
+end
+
 local function onJoin(player: Player)
 	local userId = player.UserId
 	local status, data = dataService:load(userId)
@@ -108,13 +231,14 @@ local function onJoin(player: Player)
 
 	local session: Session
 	if status == "loaded" and data then
-		session = { data = data, canSave = true, pending = {}, plot = nil }
+		session = { data = data, canSave = true, pending = {}, plot = nil, lastDigAt = nil }
 	elseif RunService:IsStudio() and status == "error" then
 		session = {
 			data = PlayerDefaults.new(os.time()),
 			canSave = false,
 			pending = { "Studio: saving is off. Enable API access to save progress." },
 			plot = nil,
+			lastDigAt = nil,
 		}
 	else
 		player:Kick("Your save could not be loaded. Please rejoin.")
@@ -128,6 +252,7 @@ local function onJoin(player: Player)
 	if plot ~= nil then
 		session.data.hideout = plot
 		World.claimPlot(plot)
+		World.setPlotOwner(plot, userId)
 		table.insert(session.pending, "Your Hideout is BASE " .. string.format("%02d", plot))
 	else
 		table.insert(
@@ -155,10 +280,12 @@ local function onLeave(player: Player)
 		if session.canSave then
 			dataService:release(player.UserId, session.data)
 		end
+		activeSteals[player.UserId] = nil
 		sessions[player.UserId] = nil
 		if session.plot ~= nil then
 			Hideouts.release(hideouts, player.UserId)
 			World.releasePlot(session.plot)
+			World.setPlotOwner(session.plot, nil)
 		end
 	end
 end
@@ -203,10 +330,23 @@ local handlers: { [string]: (Player, any) -> () } = {
 			end, "fuse")
 		end
 	end,
+	RequestStealStart = function(player: Player, payload: any)
+		startSteal(player, payload.targetUserId)
+	end,
+	RequestStealCancel = function(player: Player)
+		cancelSteal(player)
+	end,
 	RequestEquip = function(player: Player)
 		act(player, Actions.equipBest, "buy")
 	end,
 	RequestDig = function(player: Player, payload: any)
+		-- Digs closer together than the cooldown are dropped without a notice, since the
+		-- client can fire them quickly while a player holds the prompt.
+		local session = sessions[player.UserId]
+		if session == nil or not Mining.digReady(session.lastDigAt, os.clock()) then
+			return
+		end
+		session.lastDigAt = os.clock()
 		act(player, function(data)
 			return Actions.dig(data, payload.targetId, math.random())
 		end, "dig")

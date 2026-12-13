@@ -38,6 +38,8 @@ local bossLabels: { [string]: { label: TextLabel, name: string } } = {}
 -- Per-plot parts the server updates: the twelve slot pads and the roof label, by plot index.
 local plotPads: { [number]: { Part } } = {}
 local plotLabels: { [number]: TextLabel } = {}
+local plotPositions: { [number]: Vector3 } = {}
+local stealPrompts: { [number]: ProximityPrompt } = {}
 
 local function block(parent: Instance, name: string, size: Vector3, center: Vector3, color: Color3): Part
 	local part = Instance.new("Part")
@@ -113,6 +115,21 @@ local function addPrompt(
 end
 
 -- A walkable pad with a prompt on it and its text floating above.
+-- Short signs shown above the stations. The full text is still in the prompt, which shows when
+-- a player is close. Stations are 10 studs apart, so long signs would overlap from a distance.
+local STATION_SIGNS: { [string]: string } = {
+	BuyAuger = "Auger",
+	BuySpiralBore = "Spiral Bore",
+	EquipBest = "Equip",
+	Sell = "Sell",
+	VaultDeposit = "Deposit",
+	VaultWithdraw = "Withdraw",
+	HireScout = "Scout",
+	HireBrawler = "Brawler",
+	FuseDrills = "Fuse drills",
+	FuseGunmen = "Fuse Gunmen",
+}
+
 local function station(
 	parent: Instance,
 	name: string,
@@ -124,7 +141,10 @@ local function station(
 )
 	local pad = block(parent, name, Vector3.new(5, 1, 5), position + Vector3.new(0, 0.5, 0), color)
 	addPrompt(pad, action, target, text, name, 8)
-	addLabel(pad, text, 2)
+	local sign = addLabel(pad, STATION_SIGNS[name] or text, 2)
+	-- A narrower sign box, so stations 10 studs apart don't run into each other.
+	local signGui = sign.Parent :: BillboardGui
+	signGui.Size = UDim2.fromOffset(110, 28)
 end
 
 -- The display name of a config entry, or a fallback if the id is unknown.
@@ -366,6 +386,16 @@ local function buildPlots(root: Folder)
 			table.insert(pads, pad)
 		end
 		plotPads[index] = pads
+		plotPositions[index] = Vector3.new(cx, 0, cz)
+
+		-- The steal point sits at the back of the plot and is invisible. The prompt is enabled
+		-- by the client only on other players' plots, and the server checks range when a steal starts.
+		local stealPoint =
+			block(plot, "StealPoint", Vector3.new(3, 1, 3), Vector3.new(cx, 0.5, cz + PLOT_HALF - 3), SLOT_OFF)
+		stealPoint.Transparency = 1
+		stealPoint.CanCollide = false
+		addPrompt(stealPoint, "Steal", "", "Steal from this Vault", "BASE " .. string.format("%02d", index), 8)
+		stealPrompts[index] = stealPoint:FindFirstChildOfClass("ProximityPrompt") :: ProximityPrompt
 
 		-- The buy prompt sits just outside the fence, facing the pit. The client enables it only at the owner's plot.
 		local len = math.sqrt(cx * cx + cz * cz)
@@ -495,6 +525,19 @@ function World.showPlot(index: number, owned: number, placed: { [number]: boolea
 end
 
 -- Builds the whole map under Workspace.World, replacing any earlier build.
+-- Records who holds a plot (nil when it is free). Other players' clients show the Steal prompt there.
+function World.setPlotOwner(index: number, userId: number?)
+	local prompt = stealPrompts[index]
+	if prompt ~= nil then
+		prompt:SetAttribute("OwnerId", userId or 0)
+	end
+end
+
+-- Where a plot is on the map, for the server's range checks. Nil for an unknown plot.
+function World.plotPosition(index: number): Vector3?
+	return plotPositions[index]
+end
+
 function World.build()
 	local old = Workspace:FindFirstChild("World")
 	if old then

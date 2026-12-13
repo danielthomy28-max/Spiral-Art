@@ -75,6 +75,17 @@ return function(t)
 		expect.equal(Mining.backpackCount(data), 7)
 	end)
 
+	-- The first dig is always allowed.
+	t.test("first dig is ready", function()
+		expect.truthy(Mining.digReady(nil, 0))
+	end)
+
+	-- A dig inside the cooldown is refused, and one at exactly the cooldown is allowed.
+	t.test("dig inside the cooldown is refused", function()
+		expect.falsy(Mining.digReady(10, 10 + Mining.DIG_COOLDOWN - 0.01))
+		expect.truthy(Mining.digReady(10, 10 + Mining.DIG_COOLDOWN))
+	end)
+
 	-- A roll outside [0, 1) is a bug in the caller, so it is an error.
 	t.test("roll of 1 is rejected", function()
 		local data = PlayerDefaults.new(0)

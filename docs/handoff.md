@@ -51,16 +51,16 @@ Read this file first, then `CLAUDE.md`, `docs/gdd.md`, and `docs/architecture.md
 ## Work queue (in order)
 Each item lists what to do, what to check, and whether it needs the user.
 
-**Q1. Dig-loop tuning** (needs Play)
+**Q1. Dig-loop tuning** (done: 1 s server dig cooldown; a new player's first Scout lands at about minute 2 to 4, inside the 10-minute goal)
 - Tune ore values and drop rates in `Ores.luau`, `Drops.luau`, `Drills.luau`.
 - Goal: a new player reaches their first Gunman and sells their first load within about 10 minutes of normal play.
 - Report the numbers you measured. Update the tests that assert the old values.
 
-**Q2. Label overlap** (needs a screenshot)
+**Q2. Label overlap** (done: short station signs and a narrower sign box; checked on screen)
 - Gunmen hire labels at FUSE and the Sell/Deposit/Withdraw labels at SELL overlap at close range.
 - Fix in `World.luau` (billboard size, offsets, or fewer labels). Keep the Info notices.
 
-**Q3. Steal mechanic (build-order step 7)** (the core of the game)
+**Q3. Steal mechanic (build-order step 7)** (MVP built: `Steal/Steal.luau` rules with 13 tests, server flow in `init.server.luau`, steal prompt per plot. NOT yet tested with two players. The success path needs a victim older than 30 minutes, so test it with the new-player rule in mind. Gunmen defense, drill speed, and cross-server robbery are still to do)
 - Read the steal section of `docs/gdd.md` first.
 - `RequestStealStart` and `RequestStealCancel` already exist in `Names.luau`. Check `Limits.luau` and `Validators.luau` for them.
 - Put the rules in a pure module with injected clock and RNG, and test it: who can steal from whom, how much, what the Vault protects, cooldowns, and cancellation.

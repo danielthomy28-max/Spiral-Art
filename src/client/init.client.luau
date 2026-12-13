@@ -22,8 +22,13 @@ local hasState = false
 -- when they replicate, which can happen after the first state arrives.
 local myPlot: number? = nil
 
--- Enables the Buy base slot prompt only at the player's own plot. This only hides the prompt
--- elsewhere; the server still allows a purchase from anywhere, since it only changes the buyer's own save.
+-- Prompts whose OwnerId attribute is already being watched, so each is connected once.
+local watched: { [Instance]: boolean } = {}
+
+-- Sets which plot prompts this player can use.
+--   BuySlot: only at the player's own plot. This only hides the prompt elsewhere; the server
+--            still allows a purchase from anywhere, since it only changes the buyer's own save.
+--   Steal:   only at other players' plots that have an owner.
 local function applyPlotPrompts()
 	local world = workspace:WaitForChild("World", 10)
 	if world == nil then
@@ -36,8 +41,20 @@ local function applyPlotPrompts()
 	for _, plot in hideouts:GetChildren() do
 		local index = plot:GetAttribute("Plot")
 		for _, prompt in plot:GetDescendants() do
-			if prompt:IsA("ProximityPrompt") and prompt:GetAttribute("Action") == "BuySlot" then
+			if not prompt:IsA("ProximityPrompt") then
+				continue
+			end
+			local action = prompt:GetAttribute("Action")
+			if action == "BuySlot" then
 				prompt.Enabled = myPlot ~= nil and index == myPlot
+			elseif action == "Steal" then
+				if not watched[prompt] then
+					watched[prompt] = true
+					-- An owner can change while the client runs (someone joins or leaves), so re-check then.
+					prompt:GetAttributeChangedSignal("OwnerId"):Connect(applyPlotPrompts)
+				end
+				local owner = prompt:GetAttribute("OwnerId")
+				prompt.Enabled = typeof(owner) == "number" and owner > 0 and owner ~= localPlayer.UserId
 			end
 		end
 	end
@@ -86,6 +103,11 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt,
 		remote("RequestBuyGunman"):FireServer({ gunmanId = target })
 	elseif action == "BuySlot" then
 		remote("RequestBuySlot"):FireServer()
+	elseif action == "Steal" then
+		local owner = prompt:GetAttribute("OwnerId")
+		if typeof(owner) == "number" and owner > 0 then
+			remote("RequestStealStart"):FireServer({ targetUserId = owner })
+		end
 	elseif action == "Equip" then
 		remote("RequestEquip"):FireServer()
 	elseif action == "Deposit" then

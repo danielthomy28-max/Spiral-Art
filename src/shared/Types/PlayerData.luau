@@ -1,5 +1,5 @@
 --!strict
--- Player save data, schema version 3. See docs/architecture.md section 8.
+-- Player save data, schema version 4. See docs/architecture.md section 8.
 
 export type DrillInstance = {
 	uid: string, -- unique per drill, so two drills of one type can differ
@@ -29,6 +29,9 @@ export type PlayerData = {
 	layerUnlocked: number, -- deepest layer reached
 	bossesDefeated: { [string]: number },
 	lastSeenUnix: number,
+	createdUnix: number, -- when the account first got a save; 0 for saves older than schema v4
+	robbedAt: { number }, -- unix times this Vault was robbed; only the last day is kept
+	protectedUntil: number, -- unix time until which this Vault can't be robbed
 	stats: { steals: number, stolenFrom: number, mythicsFound: number },
 	settings: { shieldEnabled: boolean },
 	sessionLock: { serverId: string, lockedAt: number }?,

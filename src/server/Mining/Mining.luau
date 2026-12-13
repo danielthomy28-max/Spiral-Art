@@ -9,6 +9,16 @@ local Weighted = require(ReplicatedStorage.Shared.Util.Weighted)
 
 local Mining = {}
 
+-- Seconds a player must wait between digs. Without it, digs are limited only by how fast
+-- a player can tap, so the economy pace would depend on the player's hands.
+Mining.DIG_COOLDOWN = 1
+
+-- True when a dig is allowed at time `now`, given the time of the last accepted dig.
+-- `lastAt` is nil before the first dig.
+function Mining.digReady(lastAt: number?, now: number): boolean
+	return lastAt == nil or now - lastAt >= Mining.DIG_COOLDOWN
+end
+
 -- Number of items currently in the backpack.
 function Mining.backpackCount(data: Types.PlayerData): number
 	local total = 0

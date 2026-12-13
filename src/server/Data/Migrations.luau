@@ -21,6 +21,14 @@ local steps: { [number]: (any) -> any } = {
 	[2] = function(data: any): any
 		return data
 	end,
+	-- v3 -> v4: add the steal fields. createdUnix is 0 for saves from before this version, so
+	-- veterans are not treated as brand-new accounts and skip the new-player protection.
+	[3] = function(data: any): any
+		data.createdUnix = 0
+		data.robbedAt = {}
+		data.protectedUntil = 0
+		return data
+	end,
 }
 
 Migrations.CURRENT_VERSION = CURRENT_VERSION

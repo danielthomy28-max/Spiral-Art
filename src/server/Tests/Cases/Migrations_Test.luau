@@ -34,6 +34,20 @@ return function(t)
 		expect.falsy(out.hideout)
 	end)
 
+	-- A version 3 save gets the steal fields, and createdUnix 0 keeps it out of the new-player rule.
+	t.test("version 3 save gains the steal fields", function()
+		local save = PlayerDefaults.new(0)
+		save.schemaVersion = 3
+		save.createdUnix = nil
+		save.robbedAt = nil
+		save.protectedUntil = nil
+		local out = Migrations.migrate(save)
+		expect.equal(out.schemaVersion, Migrations.CURRENT_VERSION)
+		expect.equal(out.createdUnix, 0)
+		expect.equal(#out.robbedAt, 0)
+		expect.equal(out.protectedUntil, 0)
+	end)
+
 	-- A save from a newer server must not be loaded: fields would be dropped.
 	t.test("save from a newer schema version is rejected", function()
 		local save = PlayerDefaults.new(0)
