@@ -1,8 +1,8 @@
 --!strict
 -- Drill kit server side. Gives each player a drill matching their "DrillTier" attribute and drives
 -- the Drilling flag. Called once from the server boot script (DrillServer.start()).
--- The seven tier models must be in ServerStorage/DrillModels (Tier1_StarterDrill ... Tier7_GurrenDrill).
--- Those models live only in the place file, not in this repo. Until they exist, a join logs a warning.
+-- Tier models live in ServerStorage/DrillModels (Tier1_StarterDrill ... Tier11_DivineDrill). Tiers 1-7
+-- are only in the place file, not in this repo. A tier with no model there gets a generated stand-in.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,6 +21,10 @@ local MODEL_NAMES = {
 	"Tier5_DrillOfHope",
 	"Tier6_TheGigaDrill",
 	"Tier7_GurrenDrill",
+	"Tier8_FlameDrill",
+	"Tier9_StarDrill",
+	"Tier10_GalaxyDrill",
+	"Tier11_DivineDrill",
 }
 
 local function hook(tool: Tool)
@@ -38,10 +42,10 @@ end
 local function giveDrill(player: Player)
 	local tier = math.clamp(player:GetAttribute("DrillTier") or 1, 1, #Config.Tiers)
 	local models = ServerStorage:FindFirstChild("DrillModels")
-	local source = models and models:FindFirstChild(MODEL_NAMES[tier])
+	local source: Instance? = models and models:FindFirstChild(MODEL_NAMES[tier])
 	if not source then
-		warn("Missing drill model for tier " .. tier)
-		return
+		warn("Missing drill model for tier " .. tier .. ", using a generated stand-in")
+		source = Builder.Generic(tier)
 	end
 	local backpack = player:FindFirstChildOfClass("Backpack")
 	if not backpack then

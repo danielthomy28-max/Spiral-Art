@@ -32,6 +32,28 @@ local function buildBitLayers(bit: BasePart, cfg: any): { BasePart }
 	return layers
 end
 
+-- Stand-in model for a tier with no model in ServerStorage/DrillModels. Same part names as the
+-- imported models, built from plain blocks. Build() clones it, so it never needs to be parented.
+function Builder.Generic(tier: number): Model
+	local cfg = Config.Tiers[tier]
+	assert(cfg, "Unknown drill tier " .. tostring(tier))
+	local model = Instance.new("Model")
+	local function block(name: string, size: Vector3, cf: CFrame, color: Color3)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.CFrame = cf
+		p.Color = color
+		p.Parent = model
+	end
+	block("Body", Vector3.new(0.8, 0.8, 3), CFrame.new(), cfg.DarkColor)
+	block("Bit", Vector3.new(0.6, 0.6, 1.5), CFrame.new(0, 0, -2.2), cfg.BitColor)
+	block("Collar", Vector3.new(1, 1, 0.4), CFrame.new(0, 0, -1.1), cfg.DarkColor)
+	block("Trim", Vector3.new(0.9, 0.9, 0.15), CFrame.new(0, 0, 0.9), cfg.TrimColor)
+	block("Clamps", Vector3.new(1.1, 0.4, 1.1), CFrame.new(0, 0, 0.3), Color3.fromRGB(45, 45, 52))
+	return model
+end
+
 function Builder.Build(source: Instance, tier: number): Tool
 	local cfg = Config.Tiers[tier]
 	assert(cfg, "Unknown drill tier " .. tostring(tier))
