@@ -26,6 +26,7 @@ local function buildBitLayers(bit: BasePart, cfg: any): { BasePart }
 		p.Material = cfg.BitMaterial
 		p.Reflectance = cfg.BitReflectance
 		p.Massless = true
+		p.Anchored = false -- a cloned anchored bit would pin the whole tool in place
 		p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
 		table.insert(layers, p)
 	end
