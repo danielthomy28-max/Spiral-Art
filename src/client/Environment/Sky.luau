@@ -31,9 +31,9 @@ local function innerFace(n: Vector3): Enum.NormalId
 	elseif inward.Y < -0.5 then
 		return Enum.NormalId.Bottom
 	elseif inward.Z > 0.5 then
-		return Enum.NormalId.Front
+		return Enum.NormalId.Back -- Back is +Z
 	end
-	return Enum.NormalId.Back
+	return Enum.NormalId.Front -- Front is -Z
 end
 
 -- Paints one face in slices, yielding between them, then returns it as content for an ImageLabel.
