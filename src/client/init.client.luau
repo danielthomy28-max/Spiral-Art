@@ -7,6 +7,8 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Hud = require(script.UI.Hud)
 local Effects = require(script.Fx.Effects)
+local GunmanPreview = require(script.Gunman.GunmanPreview)
+GunmanPreview.start()
 
 local localPlayer = Players.LocalPlayer
 local folder = ReplicatedStorage:WaitForChild("Remotes")
