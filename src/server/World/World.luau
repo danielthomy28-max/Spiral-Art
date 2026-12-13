@@ -294,7 +294,36 @@ local SLOT_OFFSETS = {
 }
 local SLOT_OFF = Color3.fromRGB(70, 72, 85)
 
+-- A model kept on the server under ServerStorage.Templates, or nil if it is not there.
+local function findTemplate(name: string): Model?
+	local templates = game:GetService("ServerStorage"):FindFirstChild("Templates")
+	local found = if templates then templates:FindFirstChild(name) else nil
+	if found and found:IsA("Model") then
+		return found
+	end
+	return nil
+end
+
+-- Copies a house template onto a plot: scaled so its longest side is `size` studs, centred on
+-- (cx, cz), and resting on the lawn. Every part is anchored so the copy does not fall.
+local function placeHouse(plot: Folder, template: Model, cx: number, cz: number, size: number)
+	local house = template:Clone()
+	house.Name = "House"
+	local _, box = house:GetBoundingBox()
+	house:ScaleTo(size / math.max(box.X, box.Y, box.Z))
+	local center, scaled = house:GetBoundingBox()
+	local offset = Vector3.new(cx - center.Position.X, 0.5 - (center.Position.Y - scaled.Y / 2), cz - center.Position.Z)
+	house:PivotTo(CFrame.new(offset) * house:GetPivot())
+	for _, part in house:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Anchored = true
+		end
+	end
+	house.Parent = plot
+end
+
 local function buildPlots(root: Folder)
+	local houseTemplate = findTemplate("House")
 	local plots = Instance.new("Folder")
 	plots.Name = "Hideouts"
 	plots.Parent = root
@@ -312,8 +341,17 @@ local function buildPlots(root: Folder)
 		block(plot, "FenceW", Vector3.new(0.6, 2, 2 * PLOT_HALF), Vector3.new(cx - PLOT_HALF, 1.5, cz), FENCE)
 		block(plot, "FenceE", Vector3.new(0.6, 2, 2 * PLOT_HALF), Vector3.new(cx + PLOT_HALF, 1.5, cz), FENCE)
 
-		block(plot, "House", Vector3.new(10, 5, 10), Vector3.new(cx, 3, cz), WALL)
+		if houseTemplate then
+			placeHouse(plot, houseTemplate, cx, cz, 12)
+		else
+			block(plot, "House", Vector3.new(10, 5, 10), Vector3.new(cx, 3, cz), WALL)
+		end
 		local roof = block(plot, "Roof", Vector3.new(13, 2, 13), Vector3.new(cx, 6.5, cz), ROOF)
+		if houseTemplate then
+			-- The model has its own roof, so this part only carries the plot label.
+			roof.Transparency = 1
+			roof.CanCollide = false
+		end
 		plotLabels[index] = addLabel(roof, "BASE " .. string.format("%02d", index) .. " - Free", 3)
 
 		local pads: { Part } = {}
