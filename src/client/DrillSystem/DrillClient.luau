@@ -136,6 +136,25 @@ for _, i in CollectionService:GetTagged("Drill") do
 	end
 end
 
+-- Hold the drill straight out in front of the character. The bit (its -Z end) points along the
+-- character's LookVector, and the fist sits a little behind the middle of the body.
+local function frontGrip(parent: Instance?): CFrame?
+	if not (parent and parent:IsA("Model")) then
+		return nil
+	end
+	local hand = (parent:FindFirstChild("RightHand") or parent:FindFirstChild("Right Arm")) :: BasePart?
+	local root = parent:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not (hand and root) then
+		return nil
+	end
+	-- Tool.Grip is measured from the hand's RightGripAttachment, not from the hand's centre
+	local gripAttach = hand:FindFirstChild("RightGripAttachment") :: Attachment?
+	local gripFrame = if gripAttach then gripAttach.WorldCFrame else hand.CFrame
+	local forward = root.CFrame.LookVector
+	local origin = gripFrame.Position + forward * 0.6
+	return gripFrame:Inverse() * CFrame.lookAt(origin, origin + forward)
+end
+
 local function easeToward(cur: number, target: number, rate: number, dt: number): number
 	return target + (cur - target) * math.exp(-rate * dt)
 end
@@ -159,10 +178,11 @@ RunService.RenderStepped:Connect(function(dt)
 		s.speed = easeToward(s.speed, target, rate, dt)
 		s.angle = (s.angle + s.speed * dt) % (math.pi * 2)
 		local power = math.clamp(s.speed / cfg.SpinSpeed, 0, 1)
+		s.baseGrip = frontGrip(tool.Parent) or s.baseGrip
 
 		-- 1) bit spin
 		if s.motor then
-			s.motor.C0 = s.baseC0 * CFrame.Angles(0, s.angle, 0)
+			s.motor.C0 = s.baseC0 * CFrame.Angles(s.angle, 0, 0)
 		end
 
 		-- 2) orbiting ribbons (spin faster with power; tilted for the helix look)

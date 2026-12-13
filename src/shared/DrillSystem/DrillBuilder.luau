@@ -9,6 +9,29 @@ local VFX = require(script.Parent.DrillVFX)
 
 local Builder = {}
 
+-- The imported Bit is a plain block. Rebuild it as stacked cylinders that taper to a point,
+-- like the tier preview. Each layer is one segment along -Z, starting at the front of the Body.
+local BIT_SEGMENT = 0.3
+local BIT_RADII = { 0.45, 0.38, 0.31, 0.24, 0.17 }
+
+local function buildBitLayers(bit: BasePart, cfg: any): { BasePart }
+	local layers: { BasePart } = {}
+	for i, r in BIT_RADII do
+		local p = if i == 1 then bit else bit:Clone() :: BasePart
+		p.Name = if i == 1 then "Bit" else "BitLayer"
+		p.Shape = Enum.PartType.Cylinder
+		p.Size = Vector3.new(BIT_SEGMENT, 2 * r, 2 * r)
+		p.CFrame = CFrame.new(0, 0, -1.5 - (i - 0.5) * BIT_SEGMENT) * CFrame.Angles(0, math.pi / 2, 0)
+		p.Color = cfg.BitColor
+		p.Material = cfg.BitMaterial
+		p.Reflectance = cfg.BitReflectance
+		p.Massless = true
+		p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
+		table.insert(layers, p)
+	end
+	return layers
+end
+
 function Builder.Build(source: Instance, tier: number): Tool
 	local cfg = Config.Tiers[tier]
 	assert(cfg, "Unknown drill tier " .. tostring(tier))
@@ -22,6 +45,7 @@ function Builder.Build(source: Instance, tier: number): Tool
 		end
 	end
 	assert(parts.Body and parts.Bit, "Imported model needs MeshParts named 'Bit' and 'Body'")
+	local bitLayers = buildBitLayers(parts.Bit, cfg)
 
 	local tool = Instance.new("Tool")
 	tool.Name = cfg.DisplayName
@@ -82,6 +106,17 @@ function Builder.Build(source: Instance, tier: number): Tool
 	handle.Parent = tool
 	for _, p in parts do
 		if p ~= handle then
+			p.Parent = tool
+		end
+	end
+
+	-- The extra bit layers ride on the Bit, so the one BitMotor spins the whole cone
+	for _, p in bitLayers do
+		if p ~= parts.Bit then
+			local weld = Instance.new("Weld")
+			weld.Part0, weld.Part1 = parts.Bit, p
+			weld.C0 = parts.Bit.CFrame:Inverse() * p.CFrame
+			weld.Parent = p
 			p.Parent = tool
 		end
 	end

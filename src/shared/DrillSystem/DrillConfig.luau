@@ -8,7 +8,7 @@ local Config = {}
 Config.PartNames = { "Bit", "Collar", "Body", "Trim", "Clamps", "Claws" }
 
 -- Grip: if the drill points the wrong way in the hand, change the rotation here.
-Config.Grip = CFrame.new(0, 0.9, 0) * CFrame.Angles(math.rad(-90), 0, 0)
+Config.Grip = CFrame.new(0, 0, 0.6) * CFrame.Angles(0, math.rad(-90), 0) -- drill comes straight out of the fist, bit forward
 
 Config.IdleSpinSpeed = 1.2 -- rad/s while equipped but not drilling
 Config.SpinUpRate = 4 -- higher = reaches full speed faster
