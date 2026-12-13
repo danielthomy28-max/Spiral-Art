@@ -9,6 +9,10 @@ local Hud = require(script.UI.Hud)
 local Effects = require(script.Fx.Effects)
 -- Surface art: paints the map's flat faces with the anime texture styles.
 require(script.Textures.SurfaceArt).start()
+-- Space backdrop, lighting and cosmetic motion. Local to this client, no gameplay effect.
+require(script.Environment.Sky).start()
+require(script.Environment.Lighting).apply()
+require(script.Environment.Motion).start()
 -- Drill kit client: animates every drill tool. Required for its side effects.
 require(script.DrillSystem.DrillClient)
 

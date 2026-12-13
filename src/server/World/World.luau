@@ -180,6 +180,11 @@ local function buildIsland(root: Folder)
 	end
 	-- Rock under the whole island, so it reads as floating.
 	slab(island, "Rock", -100, 100, -100, 100, -20, 30, ROCK)
+	-- Stepped strata below the rock: reddish soil, then darker rock that tapers inward, so the
+	-- underside reads as a floating island. Far below the mine, so nothing there is walkable.
+	slab(island, "StrataSoil", -88, 88, -88, 88, -50, 10, DIRT)
+	slab(island, "StrataRock", -70, 70, -70, 70, -60, 10, ROCK)
+	slab(island, "StrataBase", -48, 48, -48, 48, -70, 10, ROCK)
 
 	-- Roads run out from the pit to each compass point.
 	local roads = {
