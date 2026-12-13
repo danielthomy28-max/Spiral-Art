@@ -19,18 +19,19 @@ local World = {}
 local ISLAND = 120 -- half-width of the island
 local PIT = 32 -- half-width of the dig pit
 
-local GRASS = Color3.fromRGB(120, 205, 140)
-local DIRT = Color3.fromRGB(125, 85, 60)
-local ROCK = Color3.fromRGB(80, 65, 100)
-local ROAD = Color3.fromRGB(205, 195, 175)
-local TOWER = Color3.fromRGB(190, 70, 60)
-local ROOF = Color3.fromRGB(205, 85, 75)
-local WALL = Color3.fromRGB(95, 70, 60)
-local PLOT = Color3.fromRGB(150, 225, 160)
-local FENCE = Color3.fromRGB(170, 115, 70)
-local GLOW = Color3.fromRGB(110, 230, 255)
-local TRIM = Color3.fromRGB(255, 170, 70)
-local PAD = Color3.fromRGB(150, 160, 185)
+local MapColors = require(Shared.Config.MapColors)
+local GRASS = MapColors.GRASS
+local DIRT = MapColors.DIRT
+local ROCK = MapColors.ROCK
+local ROAD = MapColors.ROAD
+local TOWER = MapColors.TOWER
+local ROOF = MapColors.ROOF
+local WALL = MapColors.WALL
+local PLOT = MapColors.PLOT
+local FENCE = MapColors.FENCE
+local GLOW = MapColors.GLOW
+local TRIM = MapColors.TRIM
+local PAD = MapColors.PAD
 
 -- Boss labels, updated by the server as bosses take damage.
 local bossLabels: { [string]: { label: TextLabel, name: string } } = {}
@@ -256,15 +257,7 @@ local function buildLayers(mine: Folder)
 			if spot.layer == layer then
 				index += 1
 				local x = (index - 2) * 16
-				station(
-					mine,
-					spot.id,
-					Vector3.new(x, ledge.top, SPOT_Z[layer]),
-					Color3.fromRGB(90, 60, 35),
-					"Dig",
-					spot.id,
-					"Dig"
-				)
+				station(mine, spot.id, Vector3.new(x, ledge.top, SPOT_Z[layer]), MapColors.EARTH, "Dig", spot.id, "Dig")
 			end
 		end
 
@@ -275,7 +268,7 @@ local function buildLayers(mine: Folder)
 				boss.id,
 				Vector3.new(8, 8, 8),
 				Vector3.new(0, ledge.top + 4, BOSS_Z[layer]),
-				Color3.fromRGB(170, 40, 40)
+				MapColors.BLOCK
 			)
 			addPrompt(bossPart, "Attack", boss.id, "Attack", boss.name, 10)
 			bossLabels[boss.id] = { label = addLabel(bossPart, boss.name, 6), name = boss.name }
@@ -312,7 +305,7 @@ local SLOT_OFFSETS = {
 	{ -12, 0 },
 	{ 12, 0 },
 }
-local SLOT_OFF = Color3.fromRGB(70, 72, 85)
+local SLOT_OFF = MapColors.SLOT
 
 -- A model kept on the server under ServerStorage.Templates, or nil if it is not there.
 local function findTemplate(name: string): Model?

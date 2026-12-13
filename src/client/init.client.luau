@@ -7,6 +7,8 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Hud = require(script.UI.Hud)
 local Effects = require(script.Fx.Effects)
+-- Surface art: paints the map's flat faces with the anime texture styles.
+require(script.Textures.SurfaceArt).start()
 -- Drill kit client: animates every drill tool. Required for its side effects.
 require(script.DrillSystem.DrillClient)
 
