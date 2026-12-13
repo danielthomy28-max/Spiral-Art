@@ -19,6 +19,7 @@ local Hideouts = require(script.Base.Hideouts)
 local Actions = require(script.Game.Actions)
 local Mining = require(script.Mining.Mining)
 local Steal = require(script.Steal.Steal)
+local Leaderboard = require(script.Game.Leaderboard)
 local BossRoom = require(script.Game.BossRoom)
 local View = require(script.Game.View)
 local World = require(script.World.World)
@@ -82,12 +83,36 @@ local function placedSlots(data: any): { [number]: boolean }
 	return placed
 end
 
+-- Writes the player list values (Layer and Wealth). Creates the leaderstats folder on first use.
+local function updateLeaderstats(player: Player, data: any)
+	local board = player:FindFirstChild("leaderstats")
+	if board == nil then
+		local created = Instance.new("Folder")
+		created.Name = "leaderstats"
+		for _, name in { "Layer", "Wealth" } do
+			local value = Instance.new("IntValue")
+			value.Name = name
+			value.Parent = created
+		end
+		created.Parent = player
+		board = created
+	end
+	local values = Leaderboard.stats(data)
+	local layer = (board :: Instance):FindFirstChild("Layer") :: IntValue
+	local wealth = (board :: Instance):FindFirstChild("Wealth") :: IntValue
+	layer.Value = values.Layer
+	wealth.Value = values.Wealth
+end
+
 local function sync(player: Player)
 	local session = sessions[player.UserId]
 	if session == nil then
 		return
 	end
-	(folder:FindFirstChild("StateSync") :: RemoteEvent):FireClient(player, View.of(session.data, session.plot))
+	updateLeaderstats(player, session.data)(folder:FindFirstChild("StateSync") :: RemoteEvent):FireClient(
+		player,
+		View.of(session.data, session.plot)
+	)
 	if session.plot ~= nil then
 		World.showPlot(session.plot, session.data.slotCount, placedSlots(session.data))
 	end

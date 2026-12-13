@@ -35,7 +35,9 @@ function View.of(data: Types.PlayerData, plot: number?): View
 	for _, drill in data.drills do
 		if drill.uid == data.equippedDrillId then
 			local def = Drills.get(drill.id)
-			drillName = if def then def.name else drill.id
+			local base = if def then def.name else drill.id
+			-- Fused drills keep their id but gain a rarity, so the rarity goes in front of the name.
+			drillName = if drill.rarity == "Common" then base else drill.rarity .. " " .. base
 			break
 		end
 	end

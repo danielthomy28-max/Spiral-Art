@@ -16,6 +16,13 @@ return function(t)
 		expect.equal(view.drillName, "Rookie Drill")
 	end)
 
+	-- A fused drill shows its rarity in front of its name.
+	t.test("equipped drill shows its rarity", function()
+		local data = PlayerDefaults.new(0)
+		data.drills[1].rarity = "Rare"
+		expect.equal(View.of(data).drillName, "Rare Rookie Drill")
+	end)
+
 	-- The view holds a copy of the backpack, so changing the copy does not change the save.
 	t.test("view copies the backpack", function()
 		local data = PlayerDefaults.new(0)
