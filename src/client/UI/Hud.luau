@@ -46,20 +46,34 @@ local function style(panel: GuiObject, strokeTransparency: number)
 	padding.Parent = panel
 end
 
+-- Caps a panel's width at maxWidth pixels and lets its text shrink between two sizes, so the
+-- HUD fits a phone screen and still reads the same on a desktop.
+local function fit(object: GuiObject, maxWidth: number, minText: number, maxText: number)
+	local size = Instance.new("UISizeConstraint")
+	size.MaxSize = Vector2.new(maxWidth, 1000)
+	size.Parent = object
+
+	local text = Instance.new("UITextSizeConstraint")
+	text.MinTextSize = minText
+	text.MaxTextSize = maxText
+	text.Parent = object
+end
+
 local function makeLabel(name: string, y: number): TextLabel
 	local label = Instance.new("TextLabel")
 	label.Name = name
-	label.Size = UDim2.fromOffset(340, 26)
+	label.Size = UDim2.new(0.45, 0, 0, 26)
 	label.Position = UDim2.fromOffset(16, y)
 	label.BackgroundColor3 = PANEL
 	label.BackgroundTransparency = 0.25
 	label.TextColor3 = Color3.new(1, 1, 1)
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.Font = Enum.Font.GothamBold
-	label.TextSize = 18
+	label.TextScaled = true
 	label.Text = ""
 	label.Parent = gui
 	style(label, 0.5)
+	fit(label, 340, 11, 18)
 	return label
 end
 
@@ -74,17 +88,19 @@ local rows = {
 
 local notice = Instance.new("TextLabel")
 notice.Name = "Notice"
-notice.Size = UDim2.fromOffset(640, 32)
+notice.Size = UDim2.new(0.6, 0, 0, 32)
 notice.AnchorPoint = Vector2.new(0.5, 1)
 notice.Position = UDim2.new(0.5, 0, 1, -24)
 notice.BackgroundColor3 = PANEL
 notice.BackgroundTransparency = 0.25
 notice.TextColor3 = Color3.new(1, 1, 1)
 notice.Font = Enum.Font.GothamBold
-notice.TextSize = 20
+notice.TextScaled = true
+notice.Visible = false
 notice.Text = ""
 notice.Parent = gui
 style(notice, 0.2)
+fit(notice, 640, 12, 20)
 
 local Hud = {}
 
@@ -106,8 +122,10 @@ end
 -- Shows a line of text for a few seconds. A newer line replaces it.
 function Hud.notify(text: string)
 	notice.Text = text
+	notice.Visible = true
 	task.delay(3, function()
 		if notice.Text == text then
+			notice.Visible = false
 			notice.Text = ""
 		end
 	end)

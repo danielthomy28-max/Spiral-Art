@@ -23,6 +23,7 @@ Read this file first, then `CLAUDE.md`, `docs/gdd.md`, and `docs/architecture.md
 - Work on a branch per feature (`feat/<name>`). Commit, then `git merge --ff-only` into `main`.
 - Ask before pushing, deleting a branch, or deleting files that hold work.
 - If something blocks you, say what it is and why.
+- After any change to server sync, the join path or a remote, run Play and check the console for `[Net] handler_error`. The unit tests do not run the sync path, and a broken `sync` once blanked the HUD for every player while all 259 tests passed.
 - Commit messages: write the message to a file with UTF-8 without BOM, then `git commit -F <file>`. Inline `-m @'...'@` breaks on Windows.
 - The commit trailer is `Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>` for commits so far. Ask which trailer to use from now on.
 

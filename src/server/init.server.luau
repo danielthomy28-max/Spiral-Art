@@ -109,10 +109,9 @@ local function sync(player: Player)
 	if session == nil then
 		return
 	end
-	updateLeaderstats(player, session.data)(folder:FindFirstChild("StateSync") :: RemoteEvent):FireClient(
-		player,
-		View.of(session.data, session.plot)
-	)
+	updateLeaderstats(player, session.data)
+	local stateSync = folder:FindFirstChild("StateSync") :: RemoteEvent
+	stateSync:FireClient(player, View.of(session.data, session.plot))
 	if session.plot ~= nil then
 		World.showPlot(session.plot, session.data.slotCount, placedSlots(session.data))
 	end
