@@ -46,7 +46,13 @@ local function applyPlotPrompts()
 			end
 			local action = prompt:GetAttribute("Action")
 			if action == "BuySlot" then
-				prompt.Enabled = myPlot ~= nil and index == myPlot
+				local ownPlot = myPlot ~= nil and index == myPlot
+				prompt.Enabled = ownPlot
+				-- The sign above the buy pad is hidden too, so other players' plots don't advertise it.
+				local padSign = if prompt.Parent then prompt.Parent:FindFirstChildOfClass("BillboardGui") else nil
+				if padSign ~= nil then
+					padSign.Enabled = ownPlot
+				end
 			elseif action == "Steal" then
 				if not watched[prompt] then
 					watched[prompt] = true
@@ -65,7 +71,7 @@ task.spawn(function()
 	local world = workspace:WaitForChild("World")
 	local hideouts = world:WaitForChild("Hideouts")
 	hideouts.DescendantAdded:Connect(function(item)
-		if item:IsA("ProximityPrompt") then
+		if item:IsA("ProximityPrompt") or item:IsA("BillboardGui") then
 			task.defer(applyPlotPrompts)
 		end
 	end)
